@@ -7,7 +7,7 @@ import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from app import llm, memory, plan, profile, router
+from app import llm, mastery, memory, plan, profile, router
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
@@ -33,11 +33,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if urlparse(self.path).path == "/api/state":
+            meta = plan.load_meta()
             return self._json(
                 {
                     "questions": profile.load_questionnaire(),
                     "profile": profile.load_profile(),
-                    "plan": plan.load_plan(),
+                    "plan": {"text": plan.load_plan() or "", **meta},
+                    "mastery": mastery.stats(),
+                    "checkins": len(mastery.recent_checkins()),
                     "entries": len(memory.all_entries()),
                     "mock": not llm.live_ready(),
                     "model": llm.model_name(),
@@ -58,8 +61,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if not p:
                     return self._json({"error": "请先完成问卷"}, 400)
                 text = plan.make_plan(p)
-                plan.save_plan(text)
-                return self._json({"plan": text})
+                meta = plan.save_plan(text, reason="按画像初次生成")
+                return self._json({"plan": {"text": text, **meta}})
             if path == "/api/ask":
                 q = (data.get("question") or "").strip()
                 if not q:
@@ -78,9 +81,23 @@ class Handler(SimpleHTTPRequestHandler):
                     }
                 )
             if path == "/api/checkin":
-                note = data.get("note") or "打卡"
-                entry = memory.add("review", "ability", data.get("tags") or ["打卡"], "normal", note)
-                return self._json({"entry": entry})
+                subject = data.get("subject") or "其他"
+                minutes = int(data.get("minutes") or 0)
+                rating = data.get("rating") or "半懂"
+                note = (data.get("note") or "").strip()
+                text = f"学习 {subject} {minutes} 分钟（{rating}）" + (f"：{note}" if note else "")
+                entry = memory.add("review", "ability", ["打卡", subject], "normal", text)
+                result = {"entry": entry, "mastery": mastery.stats(), "replanned": False}
+                p = profile.load_profile()
+                if p:
+                    try:
+                        new_text = plan.replan(p, mastery.recent_checkins(), plan.load_plan())
+                        meta = plan.save_plan(new_text, reason=f"打卡复盘：{subject} {minutes} 分钟（{rating}）")
+                        result["plan"] = {"text": new_text, **meta}
+                        result["replanned"] = True
+                    except Exception as exc:  # noqa: BLE001
+                        result["plan_error"] = str(exc)
+                return self._json(result)
             return self._json({"error": "not found"}, 404)
         except Exception as exc:  # noqa: BLE001
             return self._json({"error": str(exc)}, 500)

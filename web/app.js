@@ -1,4 +1,7 @@
-const state = { questions: [], profile: null, plan: null, mock: true, model: "deepseek-chat" };
+const state = {
+  questions: [], profile: null, plan: null, mastery: [], mock: true,
+  model: "deepseek-chat", rating: "半懂",
+};
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -124,8 +127,98 @@ function renderProfile() {
 
 function renderPlan() {
   const box = $("#plan-box");
+  const meta = $("#plan-meta");
   box.className = "card";
-  box.textContent = state.plan || "还没有计划，点上面的按钮生成。";
+  if (!state.plan || !state.plan.text) {
+    box.textContent = "还没有计划，点上面的按钮生成。";
+    meta.textContent = "";
+    return;
+  }
+  meta.textContent = `第 ${state.plan.version} 版 · ${state.plan.updated || ""} · ${state.plan.reason || ""}`;
+  box.classList.add("md");
+  box.innerHTML = mdToHtml(state.plan.text);
+}
+
+function inline(s) {
+  return s
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function mdToHtml(src) {
+  const escaped = String(src)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  const html = [];
+  let inList = false;
+  let inCode = false;
+  let code = [];
+  const closeList = () => {
+    if (inList) {
+      html.push("</ul>");
+      inList = false;
+    }
+  };
+  for (const raw of escaped.split(/\r?\n/)) {
+    const text = raw.trim();
+    if (text.startsWith("```")) {
+      if (inCode) {
+        html.push("<pre><code>" + code.join("\n") + "</code></pre>");
+        code = [];
+        inCode = false;
+      } else {
+        closeList();
+        inCode = true;
+      }
+      continue;
+    }
+    if (inCode) {
+      code.push(raw);
+      continue;
+    }
+    if (!text) {
+      closeList();
+      continue;
+    }
+    const heading = text.match(/^(#{1,4})\s+(.*)$/);
+    if (heading) {
+      closeList();
+      const level = Math.min(4, heading[1].length + 1);
+      html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      continue;
+    }
+    const item = text.match(/^(?:[-*]|\d+\.)\s+(.*)$/);
+    if (item) {
+      if (!inList) {
+        html.push("<ul>");
+        inList = true;
+      }
+      html.push(`<li>${inline(item[1])}</li>`);
+      continue;
+    }
+    closeList();
+    html.push(`<p>${inline(text)}</p>`);
+  }
+  closeList();
+  if (inCode) html.push("<pre><code>" + code.join("\n") + "</code></pre>");
+  return html.join("");
+}
+
+function renderMastery(list) {
+  const box = $("#mastery");
+  if (!list || !list.length) {
+    box.innerHTML = "";
+    return;
+  }
+  const rows = list.map((item) => `
+    <div class="mrow">
+      <span class="msub">${item.subject}</span>
+      <span class="mbar"><span style="width:${item.score}%"></span></span>
+      <span class="mval">${item.score}</span>
+    </div>`).join("");
+  box.innerHTML = '<p class="section-title">近 14 天掌握度</p>' + rows
+    + '<p class="hint">按打卡时长与自评估算，只用于调整计划，不是成绩。</p>';
 }
 
 function renderChat(data) {
@@ -152,7 +245,10 @@ function renderChat(data) {
     head.className = "role-head";
     head.innerHTML = `<span class="role-icon">${meta.icon}</span><h3>${meta.name}</h3><span class="role-idx">0${i + 1}</span>`;
     block.appendChild(head);
-    block.appendChild(document.createTextNode(text));
+    const body = document.createElement("div");
+    body.className = "md";
+    body.innerHTML = mdToHtml(text);
+    block.appendChild(body);
     root.appendChild(block);
   });
 
@@ -181,6 +277,7 @@ function switchTab(name) {
   document.querySelectorAll("main .panel").forEach((sec) => {
     sec.hidden = sec.id !== `tab-${name}`;
   });
+  history.replaceState(null, "", "#" + name);
 }
 
 document.querySelectorAll(".steps button").forEach((btn) => {
@@ -229,15 +326,39 @@ $("#ask").addEventListener("click", async () => {
 });
 
 $("#check").addEventListener("click", async () => {
-  const note = $("#note").value.trim();
+  const button = $("#check");
+  const subject = $("#subject").value;
   const minutes = $("#minutes").value;
-  const text = `学习 ${minutes || 0} 分钟${note ? "：" + note : ""}`;
+  const note = $("#note").value.trim();
   try {
-    const data = await api("/api/checkin", { note: text, tags: ["打卡"] });
-    $("#checkin-result").innerHTML = `<p class="entry">已记录 #${data.entry.id}：${data.entry.text}</p>`;
+    button.disabled = true;
+    button.textContent = "记录并重排中…";
+    const data = await api("/api/checkin", { subject, minutes, rating: state.rating, note });
+    let html = `<p class="entry">已记录 #${data.entry.id}：${data.entry.text}</p>`;
+    if (data.replanned && data.plan) {
+      state.plan = data.plan;
+      renderPlan();
+      html += `<p class="entry">计划已更新为第 ${data.plan.version} 版 · ${data.plan.reason}</p>`;
+    }
+    if (data.plan_error) {
+      html += `<p class="msg error">计划重排失败：${data.plan_error}（打卡已保存）</p>`;
+    }
+    $("#checkin-result").innerHTML = html;
+    renderMastery(data.mastery);
   } catch (err) {
     $("#checkin-result").innerHTML = `<p class="msg error">${err.message}</p>`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "打卡并重排计划";
   }
+});
+
+document.querySelectorAll("#ratings .opt").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#ratings .opt").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.rating = btn.dataset.rating;
+  });
 });
 
 (async function init() {
@@ -246,12 +367,16 @@ $("#check").addEventListener("click", async () => {
     state.questions = data.questions;
     state.profile = data.profile;
     state.plan = data.plan;
+    state.mastery = data.mastery || [];
     state.mock = data.mock;
     state.model = data.model;
     renderStatus();
     renderQuiz();
     renderProfile();
     renderPlan();
+    renderMastery(state.mastery);
+    const initial = location.hash.replace("#", "");
+    if (["quiz", "profile", "plan", "chat", "checkin"].includes(initial)) switchTab(initial);
   } catch (err) {
     $("#status").textContent = "服务未启动：" + err.message;
   }

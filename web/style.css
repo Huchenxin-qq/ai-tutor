@@ -209,6 +209,18 @@ input, textarea {
 }
 input:focus, textarea:focus { border-color: var(--accent); }
 
+select {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 11px 13px;
+  font: inherit;
+  outline: none;
+}
+select:focus { border-color: var(--accent); }
+
 .row { display: grid; grid-template-columns: 220px 1fr; gap: 10px; }
 
 .actions {
@@ -242,6 +254,61 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
   white-space: pre-wrap;
 }
 .card.empty { color: var(--muted); }
+
+.md { white-space: normal; }
+.md h2, .md h3, .md h4 { margin: 18px 0 8px; font-weight: 600; line-height: 1.4; }
+.md h2 { font-size: 17px; }
+.md h3 { font-size: 15px; }
+.md h4 { font-size: 14px; }
+.md p { margin: 8px 0; }
+.md ul { margin: 8px 0; padding-left: 20px; }
+.md li { margin: 4px 0; }
+.md strong { font-weight: 600; }
+.md code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--line-soft);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.md pre {
+  background: #f4f3ef;
+  padding: 12px 14px;
+  border-radius: 6px;
+  overflow: auto;
+  margin: 10px 0;
+}
+.md pre code { background: none; padding: 0; }
+
+.plan-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0 0 10px;
+  letter-spacing: 0.02em;
+}
+
+.rating-row { display: flex; gap: 8px; margin: 2px 0 10px; }
+.rating-row .opt { margin: 0; }
+
+.section-title {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 26px 0 8px;
+}
+
+.mrow {
+  display: grid;
+  grid-template-columns: 44px 1fr 34px;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.mbar { height: 6px; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
+.mbar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s ease; }
+.mval { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: right; }
 
 .kv { display: grid; grid-template-columns: 100px 1fr; gap: 9px 16px; margin: 0; }
 .kv dt { color: var(--muted); font-size: 13px; }

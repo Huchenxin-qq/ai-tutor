@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 个人学习导师</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232f5d50'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='serif'>导</text></svg>">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -58,6 +58,7 @@
         <button id="gen-plan" class="primary">生成学习计划</button>
         <span class="msg">依据你的画像生成，可随复盘重排</span>
       </div>
+      <p id="plan-meta" class="plan-meta"></p>
       <article id="plan-box" class="card empty">还没有计划。</article>
     </section>
 
@@ -73,16 +74,29 @@
 
     <section id="tab-checkin" class="panel" hidden>
       <div class="row">
+        <select id="subject">
+          <option>数学</option>
+          <option>英语</option>
+          <option>编程</option>
+          <option>其他</option>
+        </select>
         <input id="minutes" type="number" min="0" placeholder="今天学了多少分钟">
-        <input id="note" placeholder="一句话总结，可选">
       </div>
+      <div class="rating-row" id="ratings">
+        <button type="button" class="opt" data-rating="稳">稳</button>
+        <button type="button" class="opt active" data-rating="半懂">半懂</button>
+        <button type="button" class="opt" data-rating="不会">不会</button>
+      </div>
+      <input id="note" placeholder="一句话总结：卡在哪、做对了什么，可选">
       <div class="actions">
-        <button id="check" class="primary">打卡</button>
+        <button id="check" class="primary">打卡并重排计划</button>
+        <span class="msg">提交后会回写画像，并让模型调整下一周任务</span>
       </div>
       <div id="checkin-result"></div>
+      <div class="mastery" id="mastery"></div>
     </section>
   </main>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

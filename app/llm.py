@@ -38,44 +38,56 @@ def live_ready() -> bool:
 
 
 def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 3000) -> str:
+    """调用模型；推理模型的 reasoning 也计入 max_tokens，正文为空时自动加倍重试一次。"""
     if not live_ready():
         return mock_reply(system, user)
 
-    payload = {
-        "model": model_name(),
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "stream": False,
-    }
-    req = urllib.request.Request(
-        base_url() + "/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + os.environ["LLM_API_KEY"],
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", "replace")[:300]
-        raise RuntimeError(f"模型接口返回 {exc.code}：{body}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"连不上模型接口（{base_url()}）：{exc.reason}") from exc
+    budget = max_tokens
+    for attempt in range(2):
+        payload = {
+            "model": model_name(),
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": temperature,
+            "max_tokens": budget,
+            "stream": False,
+        }
+        req = urllib.request.Request(
+            base_url() + "/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + os.environ["LLM_API_KEY"],
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(f"模型接口返回 {exc.code}：{body}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"连不上模型接口（{base_url()}）：{exc.reason}") from exc
 
-    try:
-        content = (data["choices"][0]["message"].get("content") or "").strip()
-    except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError(f"模型返回格式异常：{str(data)[:300]}") from exc
-    if not content:
-        raise RuntimeError("模型没有返回正文（可能是 max_tokens 被推理过程耗尽），请重试或调高上限")
-    return content
+        try:
+            choice = data["choices"][0]
+            content = (choice["message"].get("content") or "").strip()
+            finish = choice.get("finish_reason")
+        except (KeyError, IndexError, TypeError) as exc:
+            raise RuntimeError(f"模型返回格式异常：{str(data)[:300]}") from exc
+        # 被截断也当作失败，加倍预算重来一次（推理模型的 reasoning 也占额度）
+        if content and finish != "length":
+            return content
+        if attempt == 0 and budget < 8000:
+            budget = min(8000, budget * 2)
+            continue
+        if content:
+            return content
+        break
+    raise RuntimeError("模型没有返回正文（推理 token 耗尽了上限），请重试或调高 max_tokens")
 
 
 def mock_reply(system: str, user: str) -> str:
