@@ -37,7 +37,7 @@ def live_ready() -> bool:
     return bool(os.environ.get("LLM_API_KEY"))
 
 
-def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 900) -> str:
+def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 3000) -> str:
     if not live_ready():
         return mock_reply(system, user)
 
@@ -70,9 +70,12 @@ def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 900
         raise RuntimeError(f"连不上模型接口（{base_url()}）：{exc.reason}") from exc
 
     try:
-        return data["choices"][0]["message"]["content"].strip()
+        content = (data["choices"][0]["message"].get("content") or "").strip()
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError(f"模型返回格式异常：{str(data)[:300]}") from exc
+    if not content:
+        raise RuntimeError("模型没有返回正文（可能是 max_tokens 被推理过程耗尽），请重试或调高上限")
+    return content
 
 
 def mock_reply(system: str, user: str) -> str:
