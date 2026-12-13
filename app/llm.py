@@ -1,7 +1,4 @@
-"""模型抽象层：默认 mock，配置了 LLM_API_KEY 才发真实请求。
-
-接口统一走 OpenAI 兼容格式，换 DeepSeek / 通义 / 智谱 / Kimi 只改环境变量。
-"""
+"""模型抽象层：默认 mock，配置了 LLM_API_KEY 才发真实请求。"""
 
 from __future__ import annotations
 
@@ -10,7 +7,22 @@ import os
 import urllib.error
 import urllib.request
 
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_MODEL = "deepseek-chat"
+
+
+def load_env(path: str | None = None) -> None:
+    """读取项目根目录 .env（不覆盖已有环境变量）。"""
+    path = path or os.path.join(BASE, ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
 def base_url() -> str:
@@ -26,7 +38,6 @@ def live_ready() -> bool:
 
 
 def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 900) -> str:
-    """返回模型文本；未配置 key 时走 mock。"""
     if not live_ready():
         return mock_reply(system, user)
 
@@ -65,8 +76,7 @@ def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 900
 
 
 def mock_reply(system: str, user: str) -> str:
-    """离线演示用：按角色返回结构稳定的占位回答，不联网、不需要 key。"""
-    if "计划引擎" in system or "阶段路线" in system:
+    if "计划引擎" in system:
         return (
             "【四阶段路线】\n"
             "1. 第 1–2 周：补齐极限与导数的概念，每天 40 分钟，先看例题再复述。\n"
@@ -83,17 +93,14 @@ def mock_reply(system: str, user: str) -> str:
         )
     if "职业" in system:
         return (
-            "【方向建议】目标院校还没定时，先按「专业实力 / 报录比 / 地域」三维度各列 2 所，两周内收窄到 2 所。\n"
-            "【下一步】用一次复盘把选择标准写进画像，后续计划按目标院校的科目要求调整。\n"
-            "【边界】不了解你的完整背景，这里只给方法，不替你拍板。"
+            "【方向建议】目标院校还没定时，先按「专业实力 / 报录比 / 地域」三维度各列 2 所，两周内收窄。\n"
+            "【下一步】把选择标准写进画像，后续计划按目标院校的科目要求调整。\n"
+            "【边界】不了解你的完整背景，只给方法，不替你拍板。"
         )
     if "心理" in system:
         return (
             "【倾听】一边补基础一边担心方向，压力叠在一起确实容易睡不好。\n"
-            "【方法】把「担心院校」和「学不会极限」分开写下来，每天只处理一件；睡前 10 分钟不做题。\n"
-            "【边界】我不做诊断和治疗；如果持续影响睡眠或情绪，请联系学校心理中心或医生。"
+            "【方法】把「担心院校」和「学不会极限」分开写，每天只处理一件；睡前 10 分钟不做题。\n"
+            "【边界】我不做诊断和治疗；持续影响睡眠请找学校心理中心或医生。"
         )
-    return (
-        "【主导师】收到。我会先检索你的经历文档，按标签切片后再决定交给谁。\n"
-        "【说明】当前是 mock 模式，配置 LLM_API_KEY 后会换成真实模型输出。"
-    )
+    return "【主导师】收到。我会先检索你的经历文档，按标签切片后再决定交给谁。"

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 个人学习导师</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>AI 个人学习导师</h1>
+    <span id="status" class="badge">加载中…</span>
+  </header>
+
+  <nav>
+    <button data-tab="quiz" class="active">问卷</button>
+    <button data-tab="profile">画像</button>
+    <button data-tab="plan">计划</button>
+    <button data-tab="chat">对话</button>
+    <button data-tab="checkin">打卡</button>
+  </nav>
+
+  <main>
+    <section id="tab-quiz">
+      <p class="hint">15 题，约 3 分钟。提交后生成你的画像，并据此出计划。</p>
+      <form id="quiz-form"></form>
+      <button id="submit-quiz" class="primary">提交问卷</button>
+      <p id="quiz-msg" class="msg"></p>
+    </section>
+
+    <section id="tab-profile" hidden>
+      <div id="profile-box" class="card empty">还没有画像，先去做问卷。</div>
+    </section>
+
+    <section id="tab-plan" hidden>
+      <button id="gen-plan" class="primary">生成学习计划</button>
+      <article id="plan-box" class="card empty">还没有计划。</article>
+    </section>
+
+    <section id="tab-chat" hidden>
+      <p class="hint">试试：「高数极限学不会，还担心考研方向，最近很焦虑」</p>
+      <textarea id="question" rows="3" placeholder="把你的问题写在这里…"></textarea>
+      <button id="ask" class="primary">提问</button>
+      <div id="chat-result"></div>
+    </section>
+
+    <section id="tab-checkin" hidden>
+      <input id="minutes" type="number" min="0" placeholder="今天学了多少分钟">
+      <input id="note" placeholder="一句话总结，可选">
+      <button id="check" class="primary">打卡</button>
+      <div id="checkin-result"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -6,8 +6,9 @@ import json
 import os
 import shutil
 import subprocess
+from datetime import date
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(BASE, "data")
 SEED = os.path.join(DATA, "seed", "experiences.txt")
 LIVE = os.path.join(DATA, "experiences.txt")
@@ -36,6 +37,7 @@ def _parse(line: str) -> dict | None:
 
 
 def _py_all() -> list[dict]:
+    ensure_data()
     with open(LIVE, encoding="utf-8") as fh:
         return [e for e in (_parse(line) for line in fh) if e]
 
@@ -44,13 +46,8 @@ def _call_c(*args: str) -> list[dict] | None:
     if not os.path.exists(EXE):
         return None
     try:
-        out = subprocess.run(
-            [EXE, *args],
-            capture_output=True,
-            timeout=10,
-            check=True,
-        ).stdout.decode("utf-8")
-        return json.loads(out)
+        out = subprocess.run([EXE, *args], capture_output=True, timeout=10, check=True).stdout
+        return json.loads(out.decode("utf-8"))
     except (subprocess.SubprocessError, json.JSONDecodeError, UnicodeDecodeError):
         return None
 
@@ -69,8 +66,6 @@ def add(source: str, type_: str, tags: list[str], sensitivity: str, text: str) -
     ensure_data()
     entries = _py_all()
     next_id = max((e["id"] for e in entries), default=0) + 1
-    from datetime import date
-
     entry = {
         "id": next_id,
         "date": date.today().isoformat(),

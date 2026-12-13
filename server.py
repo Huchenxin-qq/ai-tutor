@@ -1,0 +1,101 @@
+"""AI 个人学习导师 —— 本地网页服务（仅标准库）。"""
+
+from __future__ import annotations
+
+import json
+import os
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+from app import llm, memory, plan, profile, router
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(BASE, "web")
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=WEB, **kwargs)
+
+    def _json(self, payload, status=200):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if not length:
+            return {}
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def do_GET(self):
+        if urlparse(self.path).path == "/api/state":
+            return self._json(
+                {
+                    "questions": profile.load_questionnaire(),
+                    "profile": profile.load_profile(),
+                    "plan": plan.load_plan(),
+                    "entries": len(memory.all_entries()),
+                    "mock": not llm.live_ready(),
+                    "model": llm.model_name(),
+                }
+            )
+        return super().do_GET()
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            data = self._read()
+            if path == "/api/profile":
+                p = profile.build_profile(data.get("answers", {}))
+                profile.save_profile(p)
+                return self._json({"profile": p})
+            if path == "/api/plan":
+                p = profile.load_profile()
+                if not p:
+                    return self._json({"error": "请先完成问卷"}, 400)
+                text = plan.make_plan(p)
+                plan.save_plan(text)
+                return self._json({"plan": text})
+            if path == "/api/ask":
+                q = (data.get("question") or "").strip()
+                if not q:
+                    return self._json({"error": "问题不能为空"}, 400)
+                roles = router.route(q) or ["subject"]
+                ctx = router.context_for(q)
+                answers = {r: router.ask_role(r, q, ctx) for r in roles}
+                entry = memory.add("qa", roles[0], router.tags_for(q, roles), "normal", q)
+                return self._json(
+                    {
+                        "roles": roles,
+                        "context": ctx,
+                        "answers": answers,
+                        "summary": router.aggregate(answers),
+                        "entry": entry,
+                    }
+                )
+            if path == "/api/checkin":
+                note = data.get("note") or "打卡"
+                entry = memory.add("review", "ability", data.get("tags") or ["打卡"], "normal", note)
+                return self._json({"entry": entry})
+            return self._json({"error": "not found"}, 404)
+        except Exception as exc:  # noqa: BLE001
+            return self._json({"error": str(exc)}, 500)
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+def main() -> None:
+    llm.load_env()
+    port = int(os.environ.get("PORT", "8000"))
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"serving on http://127.0.0.1:{port}  (model={llm.model_name()}, mock={not llm.live_ready()})")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
