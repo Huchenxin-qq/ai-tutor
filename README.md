@@ -9,7 +9,7 @@
 python main.py demo                     # 完整演示一遍
 python main.py ask "我高数极限学不会"    # 单次提问
 python main.py mem find 数学            # 查记忆库（走 C 模块）
-.\build.ps1                             # 编译 C 记忆模块（可选）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记忆模块（可选）
 ```
 
 没编译 C 模块时，Python 会自动用等效的纯 Python 实现，演示不受影响。

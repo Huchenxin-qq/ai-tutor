@@ -19,6 +19,33 @@
 #define LINE_MAX_LEN 8192
 #define BUCKETS 64
 
+#ifdef _WIN32
+#include <windows.h>
+/* 终端把中文参数按 ANSI 代码页传进来，而文件是 UTF-8，这里补一次转换。 */
+static char *acp_to_utf8(const char *s)
+{
+    int wlen = MultiByteToWideChar(CP_ACP, 0, s, -1, NULL, 0);
+    if (wlen <= 0) {
+        return NULL;
+    }
+    wchar_t *w = (wchar_t *)malloc(sizeof(wchar_t) * (size_t)wlen);
+    if (!w) {
+        return NULL;
+    }
+    MultiByteToWideChar(CP_ACP, 0, s, -1, w, wlen);
+    int len = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
+    char *u = NULL;
+    if (len > 0) {
+        u = (char *)malloc((size_t)len);
+        if (u) {
+            WideCharToMultiByte(CP_UTF8, 0, w, -1, u, len, NULL, NULL);
+        }
+    }
+    free(w);
+    return u;
+}
+#endif
+
 typedef struct Entry {
     int id;
     char *date;
@@ -223,6 +250,15 @@ static void print_all(Entry *head)
     putchar(']');
 }
 
+static TagBucket *lookup_tag(const char *tag)
+{
+    TagBucket *b = buckets[hash_tag(tag)];
+    while (b && strcmp(b->tag, tag) != 0) {
+        b = b->next;
+    }
+    return b;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3) {
@@ -263,10 +299,15 @@ int main(int argc, char **argv)
         return 0;
     }
     if (strcmp(cmd, "find") == 0 && argc >= 4) {
-        unsigned h = hash_tag(argv[3]);
-        TagBucket *b = buckets[h];
-        while (b && strcmp(b->tag, argv[3]) != 0) {
-            b = b->next;
+        TagBucket *b = lookup_tag(argv[3]);
+        if (!b) {
+#ifdef _WIN32
+            char *utf8 = acp_to_utf8(argv[3]);
+            if (utf8) {
+                b = lookup_tag(utf8);
+                free(utf8);
+            }
+#endif
         }
         if (!b) {
             fputs("[]\n", stdout);
