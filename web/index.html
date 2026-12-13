@@ -4,54 +4,86 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 个人学习导师</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%236a8dff'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif'>导</text></svg>">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-  <header>
-    <h1>AI 个人学习导师</h1>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">导</div>
+      <div>
+        <h1>AI 个人学习导师</h1>
+        <p class="sub">冷启动问卷 · 画像 · 计划 · 多角色对话</p>
+      </div>
+    </div>
     <span id="status" class="badge">加载中…</span>
   </header>
 
-  <nav>
-    <button data-tab="quiz" class="active">问卷</button>
-    <button data-tab="profile">画像</button>
-    <button data-tab="plan">计划</button>
-    <button data-tab="chat">对话</button>
-    <button data-tab="checkin">打卡</button>
+  <nav class="steps">
+    <button data-tab="quiz" class="active"><span class="num">1</span><span>问卷</span></button>
+    <button data-tab="profile"><span class="num">2</span><span>画像</span></button>
+    <button data-tab="plan"><span class="num">3</span><span>计划</span></button>
+    <button data-tab="chat"><span class="num">4</span><span>对话</span></button>
+    <button data-tab="checkin"><span class="num">5</span><span>打卡</span></button>
   </nav>
 
   <main>
-    <section id="tab-quiz">
-      <p class="hint">15 题，约 3 分钟。提交后生成你的画像，并据此出计划。</p>
+    <section id="tab-quiz" class="panel">
+      <div class="hero">
+        <h2>先认识你，再给计划</h2>
+        <p>15 道题，约 3 分钟。答案会沉淀成一份可迭代的画像，而不是一次性提示词。</p>
+      </div>
+
+      <div class="progress">
+        <div class="bar"><span id="progress-bar"></span></div>
+        <span id="progress-text">0 / 15</span>
+      </div>
+
       <form id="quiz-form"></form>
-      <button id="submit-quiz" class="primary">提交问卷</button>
-      <p id="quiz-msg" class="msg"></p>
+
+      <div class="actions">
+        <button id="submit-quiz" class="primary">生成我的画像</button>
+        <span id="quiz-msg" class="msg"></span>
+      </div>
     </section>
 
-    <section id="tab-profile" hidden>
+    <section id="tab-profile" class="panel" hidden>
       <div id="profile-box" class="card empty">还没有画像，先去做问卷。</div>
     </section>
 
-    <section id="tab-plan" hidden>
-      <button id="gen-plan" class="primary">生成学习计划</button>
+    <section id="tab-plan" class="panel" hidden>
+      <div class="actions">
+        <button id="gen-plan" class="primary">生成学习计划</button>
+        <span class="msg">依据你的画像生成，可随复盘重排</span>
+      </div>
       <article id="plan-box" class="card empty">还没有计划。</article>
     </section>
 
-    <section id="tab-chat" hidden>
+    <section id="tab-chat" class="panel" hidden>
       <p class="hint">试试：「高数极限学不会，还担心考研方向，最近很焦虑」</p>
       <textarea id="question" rows="3" placeholder="把你的问题写在这里…"></textarea>
-      <button id="ask" class="primary">提问</button>
+      <div class="actions">
+        <button id="ask" class="primary">提问</button>
+        <span class="msg">自动路由到学科 / 职业 / 心理，并回写记忆</span>
+      </div>
       <div id="chat-result"></div>
     </section>
 
-    <section id="tab-checkin" hidden>
-      <input id="minutes" type="number" min="0" placeholder="今天学了多少分钟">
-      <input id="note" placeholder="一句话总结，可选">
-      <button id="check" class="primary">打卡</button>
+    <section id="tab-checkin" class="panel" hidden>
+      <div class="row">
+        <input id="minutes" type="number" min="0" placeholder="今天学了多少分钟">
+        <input id="note" placeholder="一句话总结，可选">
+      </div>
+      <div class="actions">
+        <button id="check" class="primary">打卡</button>
+      </div>
       <div id="checkin-result"></div>
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

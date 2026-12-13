@@ -1,4 +1,4 @@
-const state = { questions: [], profile: null, plan: null };
+const state = { questions: [], profile: null, plan: null, mock: true, model: "deepseek-chat" };
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -8,6 +8,12 @@ const LABELS = {
   style: "学习方式", weak: "卡点", deadline: "期望周期",
   pref_time: "高效时段", assess: "检验方式", stress: "压力",
   need_career: "职业建议", target: "目标院校",
+};
+
+const ROLE_META = {
+  subject: { name: "学科教学", icon: "📐", cls: "subject" },
+  career: { name: "职业规划", icon: "🧭", cls: "career" },
+  psychology: { name: "心理支持", icon: "🌤", cls: "psychology" },
 };
 
 async function api(path, body) {
@@ -20,9 +26,9 @@ async function api(path, body) {
 }
 
 function renderStatus() {
-  const s = $("#status");
-  s.textContent = state.mock ? `mock 模式 · ${state.model}` : `已接模型 · ${state.model}`;
-  s.className = "badge" + (state.mock ? "" : " live");
+  const el = $("#status");
+  el.textContent = state.mock ? `mock 模式 · ${state.model}` : `已接模型 · ${state.model}`;
+  el.className = "badge" + (state.mock ? "" : " live");
 }
 
 function renderQuiz() {
@@ -42,7 +48,7 @@ function renderQuiz() {
       const input = document.createElement("input");
       input.name = q.id;
       input.placeholder = "选填";
-      input.addEventListener("input", updateVisibility);
+      input.addEventListener("input", updateProgress);
       wrap.appendChild(input);
     } else {
       for (const opt of q.options) {
@@ -55,6 +61,7 @@ function renderQuiz() {
           btn.classList.add("active");
           wrap.dataset.value = opt;
           updateVisibility();
+          updateProgress();
         });
         wrap.appendChild(btn);
       }
@@ -62,15 +69,17 @@ function renderQuiz() {
     form.appendChild(wrap);
   }
   updateVisibility();
+  updateProgress();
 }
 
 function currentAnswers() {
   const answers = {};
   document.querySelectorAll(".q").forEach((wrap) => {
-    if (wrap.dataset.value) answers[wrap.dataset.id] = wrap.dataset.value;
+    if (!wrap.hidden && wrap.dataset.value) answers[wrap.dataset.id] = wrap.dataset.value;
   });
   document.querySelectorAll("input[name]").forEach((input) => {
-    if (input.value.trim()) answers[input.name] = input.value.trim();
+    const wrap = input.closest(".q");
+    if (!wrap.hidden && input.value.trim()) answers[input.name] = input.value.trim();
   });
   return answers;
 }
@@ -82,8 +91,20 @@ function updateVisibility() {
     if (!q || !q.skip_if) return;
     const hidden = Object.entries(q.skip_if).some(([key, values]) => values.includes(answers[key]));
     wrap.hidden = hidden;
-    if (hidden) delete answers[wrap.dataset.id];
+    if (hidden) delete wrap.dataset.value;
   });
+}
+
+function updateProgress() {
+  const visible = [...document.querySelectorAll(".q")].filter((w) => !w.hidden);
+  const done = visible.filter((w) => {
+    if (w.dataset.value) return true;
+    const input = w.querySelector("input");
+    return input && input.value.trim();
+  }).length;
+  const pct = visible.length ? Math.round((done / visible.length) * 100) : 0;
+  $("#progress-bar").style.width = pct + "%";
+  $("#progress-text").textContent = `${done} / ${visible.length}`;
 }
 
 function renderProfile() {
@@ -94,7 +115,8 @@ function renderProfile() {
     return;
   }
   box.className = "card";
-  const entries = Object.entries(state.profile).filter(([, v]) => v && (Array.isArray(v) ? v.length : true));
+  const entries = Object.entries(state.profile)
+    .filter(([, v]) => (Array.isArray(v) ? v.length : v));
   box.innerHTML = '<dl class="kv">' + entries.map(([k, v]) =>
     `<dt>${LABELS[k] || k}</dt><dd>${Array.isArray(v) ? v.join("、") : v}</dd>`
   ).join("") + "</dl>";
@@ -113,17 +135,23 @@ function renderChat(data) {
   const chips = document.createElement("div");
   chips.className = "chips";
   for (const role of data.roles) {
+    const meta = ROLE_META[role] || { name: role, icon: "•", cls: "subject" };
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.textContent = role;
+    chip.textContent = `${meta.icon} ${meta.name}`;
     chips.appendChild(chip);
   }
   root.appendChild(chips);
 
   for (const [role, text] of Object.entries(data.answers)) {
+    const meta = ROLE_META[role] || { name: role, icon: "•", cls: "subject" };
     const block = document.createElement("div");
     block.className = "role-block";
-    block.innerHTML = `<h3>${role}</h3>`;
+
+    const head = document.createElement("div");
+    head.className = "role-head";
+    head.innerHTML = `<span class="role-icon ${meta.cls}">${meta.icon}</span><h3>${meta.name}</h3>`;
+    block.appendChild(head);
     block.appendChild(document.createTextNode(text));
     root.appendChild(block);
   }
@@ -131,9 +159,7 @@ function renderChat(data) {
   if (data.context.length) {
     const ctx = document.createElement("div");
     ctx.className = "card";
-    ctx.textContent = "本次下发的切片：\n" + data.context
-      .map((e) => `#${e.id} ${e.text}`)
-      .join("\n");
+    ctx.textContent = "本次下发的切片：\n" + data.context.map((e) => `#${e.id} ${e.text}`).join("\n");
     root.appendChild(ctx);
   }
 
@@ -144,26 +170,27 @@ function renderChat(data) {
 }
 
 function switchTab(name) {
-  document.querySelectorAll("nav button").forEach((btn) => {
+  document.querySelectorAll(".steps button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.tab === name);
   });
-  document.querySelectorAll("main section").forEach((sec) => {
+  document.querySelectorAll("main .panel").forEach((sec) => {
     sec.hidden = sec.id !== `tab-${name}`;
   });
 }
 
-document.querySelectorAll("nav button").forEach((btn) => {
+document.querySelectorAll(".steps button").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
 $("#submit-quiz").addEventListener("click", async () => {
   const msg = $("#quiz-msg");
   try {
+    msg.className = "msg";
     msg.textContent = "提交中…";
     const data = await api("/api/profile", { answers: currentAnswers() });
     state.profile = data.profile;
     renderProfile();
-    msg.textContent = "画像已生成。";
+    msg.textContent = "画像已生成";
     switchTab("profile");
   } catch (err) {
     msg.textContent = err.message;
