@@ -134,33 +134,38 @@ function renderChat(data) {
 
   const chips = document.createElement("div");
   chips.className = "chips";
-  for (const role of data.roles) {
+  data.roles.forEach((role, i) => {
     const meta = ROLE_META[role] || { name: role, icon: "•", cls: "subject" };
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.textContent = `${meta.icon} ${meta.name}`;
+    chip.textContent = `0${i + 1} · ${meta.name}`;
     chips.appendChild(chip);
-  }
+  });
   root.appendChild(chips);
 
-  for (const [role, text] of Object.entries(data.answers)) {
+  Object.entries(data.answers).forEach(([role, text], i) => {
     const meta = ROLE_META[role] || { name: role, icon: "•", cls: "subject" };
     const block = document.createElement("div");
-    block.className = "role-block";
+    block.className = "role-block " + meta.cls;
 
     const head = document.createElement("div");
     head.className = "role-head";
-    head.innerHTML = `<span class="role-icon ${meta.cls}">${meta.icon}</span><h3>${meta.name}</h3>`;
+    head.innerHTML = `<span class="role-icon">${meta.icon}</span><h3>${meta.name}</h3><span class="role-idx">0${i + 1}</span>`;
     block.appendChild(head);
     block.appendChild(document.createTextNode(text));
     root.appendChild(block);
-  }
+  });
 
   if (data.context.length) {
-    const ctx = document.createElement("div");
-    ctx.className = "card";
-    ctx.textContent = "本次下发的切片：\n" + data.context.map((e) => `#${e.id} ${e.text}`).join("\n");
-    root.appendChild(ctx);
+    const list = document.createElement("ul");
+    list.className = "slices";
+    data.context.forEach((e, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="idx">0${i + 1}</span><span></span>`;
+      li.lastChild.textContent = `#${e.id} ${e.text}`;
+      list.appendChild(li);
+    });
+    root.appendChild(list);
   }
 
   const entry = document.createElement("p");
