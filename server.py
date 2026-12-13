@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
+from app import brief as brief_mod
 from app import llm, mastery, memory, plan, profile, router
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -67,17 +69,29 @@ class Handler(SimpleHTTPRequestHandler):
                 q = (data.get("question") or "").strip()
                 if not q:
                     return self._json({"error": "问题不能为空"}, 400)
-                roles = router.route(q) or ["subject"]
+                p = profile.load_profile() or {}
                 ctx = router.context_for(q)
-                answers = {r: router.ask_role(r, q, ctx) for r in roles}
+                before = llm.usage_snapshot()
+                brief = brief_mod.build(q, p, ctx)
+                roles = brief["roles"] or router.route(q) or ["subject"]
+                with ThreadPoolExecutor(max_workers=max(1, len(roles))) as pool:
+                    pairs = list(
+                        pool.map(
+                            lambda r: (r, router.ask_role(r, q, brief["summary"], brief["tasks"].get(r, ""), ctx)),
+                            roles,
+                        )
+                    )
+                answers = dict(pairs)
                 entry = memory.add("qa", roles[0], router.tags_for(q, roles), "normal", q)
                 return self._json(
                     {
                         "roles": roles,
+                        "brief": brief,
                         "context": ctx,
                         "answers": answers,
                         "summary": router.aggregate(answers),
                         "entry": entry,
+                        "usage": llm.usage_delta(before),
                     }
                 )
             if path == "/api/checkin":

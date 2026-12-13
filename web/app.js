@@ -225,6 +225,18 @@ function renderChat(data) {
   const root = $("#chat-result");
   root.innerHTML = "";
 
+  if (data.brief && data.brief.summary) {
+    const card = document.createElement("div");
+    card.className = "card brief";
+    const title = document.createElement("p");
+    title.className = "section-title";
+    title.textContent = "主导师简报" + (data.brief.source === "model" ? " · 模型生成" : " · 规则回退");
+    const text = document.createElement("p");
+    text.textContent = data.brief.summary;
+    card.append(title, text);
+    root.appendChild(card);
+  }
+
   const chips = document.createElement("div");
   chips.className = "chips";
   data.roles.forEach((role, i) => {
@@ -245,6 +257,13 @@ function renderChat(data) {
     head.className = "role-head";
     head.innerHTML = `<span class="role-icon">${meta.icon}</span><h3>${meta.name}</h3><span class="role-idx">0${i + 1}</span>`;
     block.appendChild(head);
+    const task = data.brief && data.brief.tasks ? data.brief.tasks[role] : "";
+    if (task) {
+      const taskLine = document.createElement("p");
+      taskLine.className = "role-task";
+      taskLine.textContent = "任务：" + task;
+      block.appendChild(taskLine);
+    }
     const body = document.createElement("div");
     body.className = "md";
     body.innerHTML = mdToHtml(text);
@@ -268,6 +287,13 @@ function renderChat(data) {
   entry.className = "entry";
   entry.textContent = `已回写一条经历 #${data.entry.id}`;
   root.appendChild(entry);
+
+  if (data.usage) {
+    const usage = document.createElement("p");
+    usage.className = "entry";
+    usage.textContent = `本次 ${data.usage.calls} 次调用 · 输入 ${data.usage.prompt_tokens} / 输出 ${data.usage.completion_tokens} tokens`;
+    root.appendChild(usage);
+  }
 }
 
 function switchTab(name) {

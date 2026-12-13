@@ -280,6 +280,13 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .md pre code { background: none; padding: 0; }
 
+.brief p { margin: 6px 0; }
+.role-task {
+  font-size: 12px;
+  color: var(--muted);
+  margin: -4px 0 12px 36px;
+}
+
 .plan-meta {
   font-family: var(--mono);
   font-size: 11px;

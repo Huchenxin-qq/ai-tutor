@@ -36,11 +36,17 @@ def context_for(question: str, consent_sensitive: bool = False) -> list[dict]:
     return picked[:6]
 
 
-def ask_role(role: str, question: str, context: list[dict]) -> str:
+def ask_role(role: str, question: str, summary: str, task: str, context: list[dict]) -> str:
     with open(os.path.join(BASE, "skills", f"{role}.md"), encoding="utf-8") as fh:
         system = fh.read()
-    ctx = json.dumps(context, ensure_ascii=False, indent=2)
-    return llm.chat(system, f"用户问题：{question}\n\n可用的经历切片：\n{ctx}")
+    ctx = "\n".join(f"#{e['id']} {e['text'][:80]}" for e in context)
+    user = (
+        f"【任务】{task or '根据简报回答，只做本职，末尾标注依据。'}\n"
+        f"【简报】{summary}\n"
+        f"【可用经历】\n{ctx or '（无）'}\n"
+        f"【用户问题】{question}"
+    )
+    return llm.chat(system, user)
 
 
 def aggregate(results: dict[str, str]) -> str:

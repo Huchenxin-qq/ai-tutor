@@ -4,11 +4,22 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import urllib.error
 import urllib.request
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_MODEL = "deepseek-chat"
+USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+_LOCK = threading.Lock()
+
+
+def usage_snapshot() -> dict:
+    return dict(USAGE)
+
+
+def usage_delta(before: dict) -> dict:
+    return {key: USAGE[key] - before.get(key, 0) for key in USAGE}
 
 
 def load_env(path: str | None = None) -> None:
@@ -54,6 +65,9 @@ def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 300
             "max_tokens": budget,
             "stream": False,
         }
+        effort = os.environ.get("LLM_REASONING_EFFORT", "").strip()
+        if effort:
+            payload["reasoning_effort"] = effort
         req = urllib.request.Request(
             base_url() + "/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
@@ -78,6 +92,11 @@ def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 300
             finish = choice.get("finish_reason")
         except (KeyError, IndexError, TypeError) as exc:
             raise RuntimeError(f"模型返回格式异常：{str(data)[:300]}") from exc
+        usage = data.get("usage") or {}
+        with _LOCK:
+            USAGE["calls"] += 1
+            USAGE["prompt_tokens"] += usage.get("prompt_tokens", 0)
+            USAGE["completion_tokens"] += usage.get("completion_tokens", 0)
         # 被截断也当作失败，加倍预算重来一次（推理模型的 reasoning 也占额度）
         if content and finish != "length":
             return content

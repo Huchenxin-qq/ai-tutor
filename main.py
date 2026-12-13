@@ -6,8 +6,8 @@ import json
 import os
 import sys
 
-import llm
-import memory
+from app import brief as brief_mod
+from app import llm, memory, plan, profile, router
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, "data")
@@ -125,23 +125,24 @@ def demo() -> None:
         "q_target": "没定",
         "q_note": "高数极限部分总是卡住",
     }
-    profile = build_profile(answers)
-    save_profile(profile)
-    block("1. 冷启动画像", json.dumps(profile, ensure_ascii=False, indent=2))
+    p = profile.build_profile(answers)
+    profile.save_profile(p)
+    block("1. 冷启动画像", json.dumps(p, ensure_ascii=False, indent=2))
 
-    block("2. 阶段计划", make_plan(profile))
+    block("2. 阶段计划", plan.make_plan(p))
 
     question = "高数极限学不会，还担心考研方向，最近很焦虑睡不好"
-    roles = route(question)
+    roles = router.route(question)
     block("3. 路由结果", f"命中角色：{roles}")
 
-    ctx = context_for(question)
+    ctx = router.context_for(question)
     block("4. 隐私切片", json.dumps(ctx, ensure_ascii=False, indent=2))
 
-    results = {role: ask_role(role, question, ctx) for role in roles}
-    block("5. 汇总（含仲裁）", aggregate(results))
+    brief = brief_mod.build(question, p, ctx)
+    results = {role: router.ask_role(role, question, brief["summary"], brief["tasks"].get(role, ""), ctx) for role in roles}
+    block("5. 汇总（含仲裁）", router.aggregate(results))
 
-    entry = writeback(question, roles)
+    entry = memory.add("qa", roles[0], router.tags_for(question, roles), "normal", question)
     block("6. 回写记忆", json.dumps(entry, ensure_ascii=False, indent=2))
 
     block("7. 记忆检索（C 模块）", json.dumps(memory.find("数学"), ensure_ascii=False, indent=2))
@@ -151,10 +152,11 @@ def demo() -> None:
 
 
 def cmd_ask(question: str) -> None:
-    roles = route(question) or ["subject"]
-    ctx = context_for(question)
-    results = {role: ask_role(role, question, ctx) for role in roles}
-    print(aggregate(results))
+    roles = router.route(question) or ["subject"]
+    ctx = router.context_for(question)
+    brief = brief_mod.build(question, profile.load_profile() or {}, ctx)
+    results = {role: router.ask_role(role, question, brief["summary"], brief["tasks"].get(role, ""), ctx) for role in roles}
+    print(router.aggregate(results))
     memory.add("qa", roles[0], roles, "normal", question)
     print("\n已回写一条经历。")
 
