@@ -1,0 +1,17 @@
+[
+  {"id": "q_goal", "text": "这次学习最主要的目标是？", "maps": "goals[]", "options": ["考研", "就业", "转行", "兴趣"]},
+  {"id": "q_subject", "text": "最想先补的科目？", "maps": "subjects[]", "options": ["数学", "英语", "编程", "专业课"]},
+  {"id": "q_level", "text": "这门课当前水平？", "maps": "level", "options": ["零基础", "学过但忘", "中等", "较好"]},
+  {"id": "q_basics", "text": "下面哪些你已经掌握？", "maps": "basics", "options": ["极限", "导数", "积分", "都不会"], "skip_if": {"q_level": ["较好"]}},
+  {"id": "q_hours", "text": "每周能投入多少小时？", "maps": "weekly_hours", "options": ["<3 小时", "3-6 小时", "6-10 小时", ">10 小时"]},
+  {"id": "q_style", "text": "更容易接受哪种方式？", "maps": "style", "options": ["先讲原理", "先做题", "看视频", "有人带"]},
+  {"id": "q_constraint", "text": "最大的硬约束？", "maps": "constraints[]", "options": ["时间少", "基础差", "没人答疑", "容易分心"]},
+  {"id": "q_weak", "text": "具体卡在哪？", "maps": "weak", "options": ["概念", "计算", "记不住", "不会应用"]},
+  {"id": "q_deadline", "text": "希望多久见效？", "maps": "deadline", "options": ["2 周", "1 个月", "一学期"]},
+  {"id": "q_pref_time", "text": "每天什么时段效率高？", "maps": "pref_time", "options": ["早上", "下午", "晚上", "不固定"]},
+  {"id": "q_assess", "text": "希望怎么检验效果？", "maps": "assess", "options": ["每周小测", "打卡", "讲给别人听"]},
+  {"id": "q_psych", "text": "最近学习压力如何？", "maps": "stress", "options": ["还好", "有点焦虑", "很焦虑", "影响睡眠"]},
+  {"id": "q_support", "text": "需要职业方向建议吗？", "maps": "need_career", "options": ["需要", "暂不需要"], "skip_if": {"q_goal": ["兴趣"]}},
+  {"id": "q_target", "text": "目标院校/岗位定了吗？", "maps": "target", "options": ["已定", "两三个", "没定"], "skip_if": {"q_support": ["暂不需要"]}},
+  {"id": "q_note", "text": "还有什么想让我知道的？", "maps": "notes[]", "options": []}
+]

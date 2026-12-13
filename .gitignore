@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.o
+*.obj
+memory/mem.exe
+out/
+.env
+.venv/
+data/profile.json
+data/experiences.txt
