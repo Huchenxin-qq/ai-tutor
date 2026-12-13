@@ -8,3 +8,6 @@ out/
 .venv/
 data/profile.json
 data/experiences.txt
+
+data/plan.json
+data/plan_history.jsonl
