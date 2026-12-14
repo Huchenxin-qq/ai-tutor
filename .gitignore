@@ -13,3 +13,5 @@ data/plan.json
 data/plan_history.jsonl
 
 data/*.bak*
+
+*.bak*
