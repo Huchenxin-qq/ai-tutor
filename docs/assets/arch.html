@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>architecture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  svg { display: block; }
+  text { fill: #22302b; }
+  .layer-title { font-size: 15px; font-weight: 700; fill: #2f5d50; letter-spacing: 2px; }
+  .box-title { font-size: 15px; font-weight: 700; }
+  .box-sub { font-size: 12px; fill: #5b6b64; }
+  .small { font-size: 12px; fill: #5b6b64; }
+  .api { font-size: 13px; font-family: Consolas, monospace; }
+  .arrow { stroke: #8aa79b; stroke-width: 1.6; fill: none; }
+</style>
+</head>
+<body>
+<svg width="1240" height="860" viewBox="0 0 1240 860" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8aa79b"/>
+    </marker>
+  </defs>
+
+  <text x="48" y="46" style="font-size:22px;font-weight:700;fill:#1f3b32">AI 个人学习导师 · 总体架构</text>
+  <text x="48" y="72" class="small">浏览器单页 + Python 标准库服务 + C99 记忆模块；外部只依赖一个模型 API，无 key 时整体退化为 mock</text>
+
+  <!-- layer 1 -->
+  <rect x="32" y="96" width="1176" height="132" rx="14" fill="#f4f8f6" stroke="#d9e5df"/>
+  <text x="52" y="122" class="layer-title">① 界面层 · 单页网页（web/）</text>
+  <g>
+    <rect x="52" y="140" width="170" height="66" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="68" y="168" class="box-title">问卷</text><text x="68" y="190" class="box-sub">15 题 · 3 条跳题规则</text>
+    <rect x="238" y="140" width="170" height="66" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="254" y="168" class="box-title">画像</text><text x="254" y="190" class="box-sub">字段定死的 JSON</text>
+    <rect x="424" y="140" width="170" height="66" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="440" y="168" class="box-title">计划</text><text x="440" y="190" class="box-sub">版本 / 原因 / 历史</text>
+    <rect x="610" y="140" width="170" height="66" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="626" y="168" class="box-title">对话</text><text x="626" y="190" class="box-sub">SSE 流式 · 三栏</text>
+    <rect x="796" y="140" width="170" height="66" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="812" y="168" class="box-title">打卡</text><text x="812" y="190" class="box-sub">自评 · 掌握度</text>
+    <rect x="982" y="140" width="206" height="66" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="998" y="168" class="box-title">记忆</text><text x="998" y="190" class="box-sub">大类 / 标签 · 隐私中心</text>
+  </g>
+
+  <line x1="620" y1="228" x2="620" y2="262" class="arrow" marker-end="url(#a)"/>
+  <text x="636" y="253" class="small">fetch ／ SSE（JSON 事件流）</text>
+
+  <!-- layer 2 -->
+  <rect x="32" y="270" width="1176" height="126" rx="14" fill="#f4f8f6" stroke="#d9e5df"/>
+  <text x="52" y="296" class="layer-title">② 服务层 · server.py（仅标准库 http.server）</text>
+  <g class="api">
+    <rect x="52" y="312" width="176" height="46" rx="8" fill="#ffffff" stroke="#c8d8d1"/><text x="64" y="341">/api/state</text>
+    <rect x="240" y="312" width="176" height="46" rx="8" fill="#ffffff" stroke="#c8d8d1"/><text x="252" y="341">/api/profile</text>
+    <rect x="428" y="312" width="176" height="46" rx="8" fill="#ffffff" stroke="#c8d8d1"/><text x="440" y="341">/api/plan</text>
+    <rect x="616" y="312" width="196" height="46" rx="8" fill="#ffffff" stroke="#c8d8d1"/><text x="628" y="341">/api/ask_stream</text>
+    <rect x="824" y="312" width="176" height="46" rx="8" fill="#ffffff" stroke="#c8d8d1"/><text x="836" y="341">/api/checkin</text>
+    <rect x="1012" y="312" width="176" height="46" rx="8" fill="#ffffff" stroke="#c8d8d1"/><text x="1024" y="341">/api/privacy/*</text>
+  </g>
+  <text x="52" y="380" class="small">统一入口：访问码（可选）+ 每 IP 60 次/分钟限流 + 请求头 X-LLM-Key（用户自带 key）</text>
+
+  <line x1="620" y1="396" x2="620" y2="430" class="arrow" marker-end="url(#a)"/>
+
+  <!-- layer 3 -->
+  <rect x="32" y="438" width="1176" height="176" rx="14" fill="#f4f8f6" stroke="#d9e5df"/>
+  <text x="52" y="464" class="layer-title">③ 能力层 · app/（规则优先，模型兜底，每块可单独测试）</text>
+  <g>
+    <rect x="52" y="482" width="216" height="118" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="66" y="510" class="box-title">brief.py</text>
+    <text x="66" y="533" class="box-sub">主导师简报：压缩上下文</text>
+    <text x="66" y="553" class="box-sub">决定派给谁 · 下发任务卡</text>
+    <text x="66" y="573" class="box-sub">模型失败走规则版</text>
+    <rect x="282" y="482" width="216" height="118" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="296" y="510" class="box-title">router.py</text>
+    <text x="296" y="533" class="box-sub">隐私切片 · 检索打分 top6</text>
+    <text x="296" y="553" class="box-sub">三线程并行 · 仲裁汇总</text>
+    <rect x="512" y="482" width="216" height="118" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="526" y="510" class="box-title">plan.py</text>
+    <text x="526" y="533" class="box-sub">阶段计划 · 打卡后重排</text>
+    <text x="526" y="553" class="box-sub">版本号 + 原因 + 历史</text>
+    <rect x="742" y="482" width="216" height="118" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="756" y="510" class="box-title">classify / salience</text>
+    <text x="756" y="533" class="box-sub">大类 + 标签 · 规则优先</text>
+    <text x="756" y="553" class="box-sub">core / minor / skip 分级</text>
+    <text x="756" y="573" class="box-sub">hotness 热度 · mastery 掌握度</text>
+    <rect x="972" y="482" width="216" height="118" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="986" y="510" class="box-title">llm.py</text>
+    <text x="986" y="533" class="box-sub">OpenAI 兼容调用</text>
+    <text x="986" y="553" class="box-sub">推理强度 · token 统计</text>
+    <text x="986" y="573" class="box-sub">截断加倍重试 · mock</text>
+  </g>
+
+  <line x1="620" y1="614" x2="620" y2="648" class="arrow" marker-end="url(#a)"/>
+  <text x="636" y="639" class="small">文件读写；写操作加锁 + 临时文件原子替换</text>
+
+  <!-- layer 4 -->
+  <rect x="32" y="656" width="1176" height="150" rx="14" fill="#f4f8f6" stroke="#d9e5df"/>
+  <text x="52" y="682" class="layer-title">④ 数据层 · data/ 与 memory/</text>
+  <g>
+    <rect x="52" y="700" width="250" height="86" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="68" y="727" class="box-title">experiences.txt</text>
+    <text x="68" y="750" class="box-sub">id|date|source|type|tags|</text>
+    <text x="68" y="770" class="box-sub">sensitivity|tier|text</text>
+    <rect x="318" y="700" width="250" height="86" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="334" y="727" class="box-title">profile.json</text>
+    <text x="334" y="750" class="box-sub">画像：目标 / 约束 / 水平</text>
+    <rect x="584" y="700" width="250" height="86" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="600" y="727" class="box-title">plan.json / history</text>
+    <text x="600" y="750" class="box-sub">当前计划 + 版本流水</text>
+    <rect x="850" y="700" width="338" height="86" rx="10" fill="#ffffff" stroke="#c8d8d1"/>
+    <text x="866" y="727" class="box-title">memory/mem.c</text>
+    <text x="866" y="750" class="box-sub">双向链表 + 倒排索引 → JSON</text>
+    <text x="866" y="770" class="box-sub">失败自动回退 Python 等价实现</text>
+  </g>
+
+  <text x="48" y="838" class="small">说明：界面与能力层之间是本地 HTTP；能力层与模型之间是 HTTPS。除模型 API 外没有外部服务，断网也能完整演示流程。</text>
+</svg>
+</body>
+</html>
