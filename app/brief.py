@@ -56,7 +56,7 @@ def _parse(text: str, profile: dict, entries: list[dict]) -> dict | None:
     return {"summary": summary, "roles": roles, "tasks": tasks, "source": "model"}
 
 
-def build(question: str, profile: dict, entries: list[dict]) -> dict:
+def build(question: str, profile: dict, entries: list[dict], api_key: str | None = None) -> dict:
     with open(os.path.join(BASE, "skills", "brief.md"), encoding="utf-8") as fh:
         system = fh.read()
     slim = [
@@ -68,7 +68,7 @@ def build(question: str, profile: dict, entries: list[dict]) -> dict:
         f"可用经历：\n{json.dumps(slim, ensure_ascii=False)}"
     )
     try:
-        text = llm.chat(system, user, temperature=0.2, max_tokens=900)
+        text = llm.chat(system, user, temperature=0.2, max_tokens=900, api_key=api_key)
         return _parse(text, profile, entries) or _fallback(question, profile, entries)
     except Exception:  # noqa: BLE001
         return _fallback(question, profile, entries)

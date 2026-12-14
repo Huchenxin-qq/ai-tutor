@@ -72,7 +72,9 @@ def context_for(question: str, consent_sensitive: bool = False) -> list[dict]:
     return picked
 
 
-def ask_role(role: str, question: str, summary: str, task: str, context: list[dict]) -> str:
+def ask_role(
+    role: str, question: str, summary: str, task: str, context: list[dict], api_key: str | None = None
+) -> str:
     with open(os.path.join(BASE, "skills", f"{role}.md"), encoding="utf-8") as fh:
         system = fh.read()
     ctx = "\n".join(f"#{e['id']} {e['text'][:80]}" for e in context)
@@ -82,7 +84,7 @@ def ask_role(role: str, question: str, summary: str, task: str, context: list[di
         f"【可用经历】\n{ctx or '（无）'}\n"
         f"【用户问题】{question}"
     )
-    return llm.chat(system, user)
+    return llm.chat(system, user, api_key=api_key)
 
 
 def aggregate(results: dict[str, str]) -> str:

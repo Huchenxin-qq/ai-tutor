@@ -14,11 +14,11 @@ PLAN = os.path.join(DATA, "plan.json")
 HISTORY = os.path.join(DATA, "plan_history.jsonl")
 
 
-def make_plan(profile: dict) -> str:
+def make_plan(profile: dict, api_key: str | None = None) -> str:
     with open(os.path.join(BASE, "skills", "planner.md"), encoding="utf-8") as fh:
         system = fh.read()
     user = "这是我的画像，请给出阶段路线：\n" + json.dumps(profile, ensure_ascii=False, indent=2)
-    return llm.chat(system, user, temperature=0.5)
+    return llm.chat(system, user, temperature=0.5, api_key=api_key)
 
 
 def _read() -> dict:
@@ -61,7 +61,7 @@ def load_meta() -> dict:
     return data
 
 
-def replan(profile: dict, checkins: list[dict], previous: str | None) -> str:
+def replan(profile: dict, checkins: list[dict], previous: str | None, api_key: str | None = None) -> str:
     """根据最近打卡调整计划，只输出变化。"""
     with open(os.path.join(BASE, "skills", "replan.md"), encoding="utf-8") as fh:
         system = fh.read()
@@ -73,4 +73,4 @@ def replan(profile: dict, checkins: list[dict], previous: str | None) -> str:
         + "\n\n原计划（只需调整它，不必重复）：\n"
         + (previous or "（无）")[:3000]
     )
-    return llm.chat(system, user, temperature=0.4, max_tokens=2500)
+    return llm.chat(system, user, temperature=0.4, max_tokens=2500, api_key=api_key)

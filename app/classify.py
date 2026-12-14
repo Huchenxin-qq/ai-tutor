@@ -64,7 +64,7 @@ def _rule(text: str, recent: dict[str, int] | None = None) -> dict | None:
     return {"category": best, "tags": tags[:6], "source": "rule", "hot": boosted}
 
 
-def _model(text: str, recent: dict[str, int] | None = None) -> dict:
+def _model(text: str, recent: dict[str, int] | None = None, api_key: str | None = None) -> dict:
     hot = "、".join(f"{tag}×{count}" for tag, count in sorted((recent or {}).items(), key=lambda kv: -kv[1])[:8])
     system = (
         "你是信息分类器。给定一段用户信息，从下面的大类里选一个，并打 2-5 个标签。\n"
@@ -75,7 +75,7 @@ def _model(text: str, recent: dict[str, int] | None = None) -> dict:
         + (f"\n用户近期关注：{hot}。若本次信息确实相关，优先使用这些标签。" if hot else "")
         + '\n只输出 JSON：{"category":"大类key","tags":["标签"]}，不要解释。'
     )
-    raw = llm.chat(system, text, temperature=0, max_tokens=500)
+    raw = llm.chat(system, text, temperature=0, max_tokens=500, api_key=api_key)
     raw = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
     data = json.loads(raw)
     keys = {c["key"] for c in taxonomy()}
@@ -86,12 +86,12 @@ def _model(text: str, recent: dict[str, int] | None = None) -> dict:
     return {"category": category, "tags": tags, "source": "model"}
 
 
-def classify(text: str, recent: dict[str, int] | None = None) -> dict:
+def classify(text: str, recent: dict[str, int] | None = None, api_key: str | None = None) -> dict:
     text = (text or "").strip()
     result = _rule(text, recent)
     if not result and len(text) >= 8:
         try:
-            result = _model(text, recent)
+            result = _model(text, recent, api_key)
         except Exception:  # noqa: BLE001
             result = None
     if not result:

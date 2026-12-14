@@ -20,9 +20,22 @@ const ROLE_META = {
 };
 
 async function api(path, body) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  const saved = localStorage.getItem("accessCode");
+  if (saved) headers["X-Access-Code"] = saved;
+  const userKey = localStorage.getItem("llmKey");
+  if (userKey) headers["X-LLM-Key"] = userKey;
   const res = await fetch(path, body
-    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-    : {});
+    ? { method: "POST", headers, body: JSON.stringify(body) }
+    : { headers });
+  if (res.status === 401) {
+    const entered = prompt("这个站点需要访问码");
+    if (entered && entered.trim()) {
+      localStorage.setItem("accessCode", entered.trim());
+      return api(path, body);
+    }
+  }
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || res.status);
   return data;
@@ -471,9 +484,14 @@ async function askStream(question, consent) {
   const root = $("#chat-result");
   const data = { roles: [], answers: {}, context: [], brief: null, classification: null };
   root.innerHTML = '<p class="hint">连接中…</p>';
+  const headers = { "Content-Type": "application/json" };
+  const saved = localStorage.getItem("accessCode");
+  if (saved) headers["X-Access-Code"] = saved;
+  const userKey = localStorage.getItem("llmKey");
+  if (userKey) headers["X-LLM-Key"] = userKey;
   const res = await fetch("/api/ask_stream", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ question, consent_sensitive: consent }),
   });
   if (!res.ok || !res.body) throw new Error("流式接口不可用");
@@ -544,6 +562,12 @@ $("#clear-profile").addEventListener("click", async () => {
 
 $("#refresh-memory").addEventListener("click", loadMemory);
 
+$("#user-key").addEventListener("input", (event) => {
+  const value = event.target.value.trim();
+  if (value) localStorage.setItem("llmKey", value);
+  else localStorage.removeItem("llmKey");
+});
+
 $("#check").addEventListener("click", async () => {
   const button = $("#check");
   const subject = $("#subject").value;
@@ -593,6 +617,7 @@ document.querySelectorAll("#ratings .opt").forEach((btn) => {
     state.mastery = data.mastery || [];
     state.mock = data.mock;
     state.model = data.model;
+    $("#user-key").value = localStorage.getItem("llmKey") || "";
     renderStatus();
     renderQuiz();
     renderProfile();

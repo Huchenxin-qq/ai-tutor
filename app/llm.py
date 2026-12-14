@@ -44,13 +44,28 @@ def model_name() -> str:
     return os.environ.get("LLM_MODEL", DEFAULT_MODEL)
 
 
-def live_ready() -> bool:
-    return bool(os.environ.get("LLM_API_KEY"))
+def live_ready(api_key: str | None = None) -> bool:
+    if os.environ.get("LLM_MOCK") == "1":
+        return False
+    return bool(api_key or _server_key())
 
 
-def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 3000) -> str:
+def _server_key() -> str | None:
+    if os.environ.get("ALLOW_SERVER_KEY") == "0":
+        return None
+    return os.environ.get("LLM_API_KEY")
+
+
+def chat(
+    system: str,
+    user: str,
+    temperature: float = 0.6,
+    max_tokens: int = 3000,
+    api_key: str | None = None,
+) -> str:
     """调用模型；推理模型的 reasoning 也计入 max_tokens，正文为空时自动加倍重试一次。"""
-    if not live_ready():
+    key = api_key or _server_key()
+    if not key or os.environ.get("LLM_MOCK") == "1":
         return mock_reply(system, user)
 
     budget = max_tokens
@@ -73,7 +88,7 @@ def chat(system: str, user: str, temperature: float = 0.6, max_tokens: int = 300
             data=json.dumps(payload).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + os.environ["LLM_API_KEY"],
+                "Authorization": "Bearer " + key,
             },
             method="POST",
         )

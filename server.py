@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from queue import Queue
@@ -15,6 +17,14 @@ from app import classify, hotness, llm, mastery, memory, plan, profile, router, 
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
+ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
+RATE: dict[str, deque] = {}
+RATE_LOCK = None
+RATE_LIMIT = 60  # 每分钟每 IP
+
+import threading  # noqa: E402
+
+RATE_LOCK = threading.Lock()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -35,6 +45,25 @@ class Handler(SimpleHTTPRequestHandler):
             return {}
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
+    def _user_key(self):
+        return (self.headers.get("X-LLM-Key") or "").strip() or None
+
+    def _allow(self) -> bool:
+        if ACCESS_CODE and self.headers.get("X-Access-Code", "") != ACCESS_CODE:
+            self._json({"error": "需要访问码", "code": "ACCESS_CODE"}, 401)
+            return False
+        ip = self.client_address[0]
+        now = time.time()
+        with RATE_LOCK:
+            bucket = RATE.setdefault(ip, deque())
+            while bucket and now - bucket[0] > 60:
+                bucket.popleft()
+            if len(bucket) >= RATE_LIMIT:
+                self._json({"error": "请求过于频繁，请稍后再试", "code": "RATE_LIMIT"}, 429)
+                return False
+            bucket.append(now)
+        return True
+
     def _sse(self, event, payload):
         merged = {"type": event}
         if isinstance(payload, dict):
@@ -54,7 +83,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
         try:
-            q_class = classify.classify(q, hotness.tag_counts())
+            key = self._user_key()
+            q_class = classify.classify(q, hotness.tag_counts(), api_key=key)
             q_sal = salience.decide(q, q_class["tags"], "qa")
             if q_sal["tier"] == "skip":
                 self._sse(
@@ -77,7 +107,7 @@ class Handler(SimpleHTTPRequestHandler):
             p = profile.load_profile() or {}
             ctx = router.context_for(q, bool(data.get("consent_sensitive")))
             before = llm.usage_snapshot()
-            brief = brief_mod.build(q, p, ctx)
+            brief = brief_mod.build(q, p, ctx, api_key=key)
             self._sse("brief", brief)
 
             roles = brief["roles"] or router.route(q) or ["subject"]
@@ -85,7 +115,13 @@ class Handler(SimpleHTTPRequestHandler):
 
             def work(role: str) -> None:
                 try:
-                    box.put(("role", role, router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx)))
+                    box.put(
+                        (
+                            "role",
+                            role,
+                            router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx, api_key=key),
+                        )
+                    )
                 except Exception as exc:  # noqa: BLE001
                     box.put(("role_error", role, str(exc)))
 
@@ -130,6 +166,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path.startswith("/api/") and not self._allow():
+            return None
         if path == "/api/privacy/entries":
             return self._json({"entries": memory.all_entries()})
         if path == "/api/privacy/export":
@@ -151,6 +189,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
         if path == "/api/state":
             meta = plan.load_meta()
+            key = self._user_key()
             return self._json(
                 {
                     "questions": profile.load_questionnaire(),
@@ -159,7 +198,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "mastery": mastery.stats(),
                     "checkins": len(mastery.recent_checkins()),
                     "entries": len(memory.all_entries()),
-                    "mock": not llm.live_ready(),
+                    "mock": not llm.live_ready(key),
                     "model": llm.model_name(),
                 }
             )
@@ -168,6 +207,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
+            if path.startswith("/api/") and not self._allow():
+                return None
             data = self._read()
             if path == "/api/ask_stream":
                 return self._ask_stream(data)
@@ -179,14 +220,15 @@ class Handler(SimpleHTTPRequestHandler):
                 p = profile.load_profile()
                 if not p:
                     return self._json({"error": "请先完成问卷"}, 400)
-                text = plan.make_plan(p)
+                text = plan.make_plan(p, api_key=self._user_key())
                 meta = plan.save_plan(text, reason="按画像初次生成")
                 return self._json({"plan": {"text": text, **meta}})
             if path == "/api/ask":
                 q = (data.get("question") or "").strip()
                 if not q:
                     return self._json({"error": "问题不能为空"}, 400)
-                q_class = classify.classify(q, hotness.tag_counts())
+                key = self._user_key()
+                q_class = classify.classify(q, hotness.tag_counts(), api_key=key)
                 q_sal = salience.decide(q, q_class["tags"], "qa")
                 if q_sal["tier"] == "skip":
                     return self._json(
@@ -205,12 +247,12 @@ class Handler(SimpleHTTPRequestHandler):
                 p = profile.load_profile() or {}
                 ctx = router.context_for(q)
                 before = llm.usage_snapshot()
-                brief = brief_mod.build(q, p, ctx)
+                brief = brief_mod.build(q, p, ctx, api_key=key)
                 roles = brief["roles"] or router.route(q) or ["subject"]
                 with ThreadPoolExecutor(max_workers=max(1, len(roles))) as pool:
                     pairs = list(
                         pool.map(
-                            lambda r: (r, router.ask_role(r, q, brief["summary"], brief["tasks"].get(r, ""), ctx)),
+                            lambda r: (r, router.ask_role(r, q, brief["summary"], brief["tasks"].get(r, ""), ctx, api_key=key)),
                             roles,
                         )
                     )
@@ -241,7 +283,8 @@ class Handler(SimpleHTTPRequestHandler):
                 rating = data.get("rating") or "半懂"
                 note = (data.get("note") or "").strip()
                 text = f"学习 {subject} {minutes} 分钟（{rating}）" + (f"：{note}" if note else "")
-                c = classify.classify(text + " " + note, hotness.tag_counts())
+                key = self._user_key()
+                c = classify.classify(text + " " + note, hotness.tag_counts(), api_key=key)
                 tags = sorted({subject, *c["tags"]})
                 s = salience.decide(text + " " + note, tags, "review")
                 tier = s["tier"] if s["tier"] != "skip" else "minor"
@@ -256,7 +299,7 @@ class Handler(SimpleHTTPRequestHandler):
                 p = profile.load_profile()
                 if p:
                     try:
-                        new_text = plan.replan(p, mastery.recent_checkins(), plan.load_plan())
+                        new_text = plan.replan(p, mastery.recent_checkins(), plan.load_plan(), api_key=key)
                         meta = plan.save_plan(new_text, reason=f"打卡复盘：{subject} {minutes} 分钟（{rating}）")
                         result["plan"] = {"text": new_text, **meta}
                         result["replanned"] = True
@@ -279,6 +322,8 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def do_DELETE(self):
+        if not self._allow():
+            return None
         if urlparse(self.path).path == "/api/profile":
             profile.clear_profile()
             return self._json({"cleared": True})
