@@ -22,8 +22,8 @@ def ensure_data() -> None:
 
 
 def _parse(line: str) -> dict | None:
-    parts = line.rstrip("\r\n").split("|", 6)
-    if len(parts) != 7:
+    parts = line.rstrip("\r\n").split("|", 7)
+    if len(parts) != 8:
         return None
     return {
         "id": int(parts[0]),
@@ -32,7 +32,8 @@ def _parse(line: str) -> dict | None:
         "type": parts[3],
         "tags": [t for t in parts[4].split(",") if t],
         "sensitivity": parts[5],
-        "text": parts[6],
+        "tier": parts[6],
+        "text": parts[7],
     }
 
 
@@ -109,7 +110,7 @@ def grouped() -> list[dict]:
     return groups
 
 
-def add(source: str, type_: str, tags: list[str], sensitivity: str, text: str) -> dict:
+def add(source: str, type_: str, tags: list[str], sensitivity: str, text: str, tier: str = "core") -> dict:
     ensure_data()
     entries = _py_all()
     next_id = max((e["id"] for e in entries), default=0) + 1
@@ -120,11 +121,12 @@ def add(source: str, type_: str, tags: list[str], sensitivity: str, text: str) -
         "type": type_,
         "tags": tags,
         "sensitivity": sensitivity,
+        "tier": tier,
         "text": text.replace("|", "／").replace("\n", " "),
     }
     with open(LIVE, "a", encoding="utf-8") as fh:
         fh.write(
             f'{entry["id"]}|{entry["date"]}|{entry["source"]}|{entry["type"]}|'
-            f'{",".join(entry["tags"])}|{entry["sensitivity"]}|{entry["text"]}\n'
+            f'{",".join(entry["tags"])}|{entry["sensitivity"]}|{entry["tier"]}|{entry["text"]}\n'
         )
     return entry

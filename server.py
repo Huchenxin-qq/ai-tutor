@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from app import brief as brief_mod
-from app import classify, hotness, llm, mastery, memory, plan, profile, router
+from app import classify, hotness, llm, mastery, memory, plan, profile, router, salience
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
@@ -78,6 +78,22 @@ class Handler(SimpleHTTPRequestHandler):
                 q = (data.get("question") or "").strip()
                 if not q:
                     return self._json({"error": "问题不能为空"}, 400)
+                q_class = classify.classify(q, hotness.tag_counts())
+                q_sal = salience.decide(q, q_class["tags"], "qa")
+                if q_sal["tier"] == "skip":
+                    return self._json(
+                        {
+                            "roles": [],
+                            "classification": q_class,
+                            "salience": q_sal,
+                            "brief": None,
+                            "context": [],
+                            "answers": {},
+                            "summary": "这条信息过短或属于寒暄，没有下发给下级，也没有入库。",
+                            "entry": None,
+                            "usage": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0},
+                        }
+                    )
                 p = profile.load_profile() or {}
                 ctx = router.context_for(q)
                 before = llm.usage_snapshot()
@@ -91,12 +107,18 @@ class Handler(SimpleHTTPRequestHandler):
                         )
                     )
                 answers = dict(pairs)
-                c = classify.classify(q, hotness.tag_counts())
-                entry = memory.add("qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q)
+                c = q_class
+                s = q_sal
+                entry = None
+                if s["tier"] != "skip":
+                    entry = memory.add(
+                        "qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q, tier=s["tier"]
+                    )
                 return self._json(
                     {
                         "roles": roles,
                         "classification": c,
+                        "salience": s,
                         "brief": brief,
                         "context": ctx,
                         "answers": answers,
@@ -113,10 +135,13 @@ class Handler(SimpleHTTPRequestHandler):
                 text = f"学习 {subject} {minutes} 分钟（{rating}）" + (f"：{note}" if note else "")
                 c = classify.classify(text + " " + note, hotness.tag_counts())
                 tags = sorted({subject, *c["tags"]})
-                entry = memory.add("review", c["category"] if c["tags"] else "subject", tags, "normal", text)
+                s = salience.decide(text + " " + note, tags, "review")
+                tier = s["tier"] if s["tier"] != "skip" else "minor"
+                entry = memory.add("review", c["category"] if c["tags"] else "subject", tags, "normal", text, tier=tier)
                 result = {
                     "entry": entry,
                     "classification": c,
+                    "salience": {**s, "tier": tier},
                     "mastery": mastery.stats(),
                     "replanned": False,
                 }

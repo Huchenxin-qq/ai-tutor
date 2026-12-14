@@ -33,7 +33,12 @@ def context_for(question: str, consent_sensitive: bool = False) -> list[dict]:
     picked = [e for e in memory.all_entries() if wanted & set(e["tags"])]
     if not consent_sensitive:
         picked = [e for e in picked if e["sensitivity"] != "sensitive"]
-    return picked[:6]
+    # 核心层优先；核心条目够多时，次要层不占上下文
+    cores = sorted((e for e in picked if e.get("tier") != "minor"), key=lambda e: e["date"], reverse=True)
+    minors = sorted((e for e in picked if e.get("tier") == "minor"), key=lambda e: e["date"], reverse=True)
+    if len(cores) >= 3:
+        return cores[:6]
+    return (cores + minors)[:6]
 
 
 def ask_role(role: str, question: str, summary: str, task: str, context: list[dict]) -> str:

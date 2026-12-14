@@ -21,13 +21,14 @@ docs/                          # 作品文档
 `data/experiences.txt` 每行一条，竖线分隔，正文放最后且不得含 `|`：
 
 ```
-id|date|source|type|tags|sensitivity|text
+id|date|source|type|tags|sensitivity|tier|text
 ```
 
 - `source`：self / survey / review / qa / sub-ai
 - `type`：大类 key，取值见 `data/taxonomy.json`（subject 学习 / goal 目标 / ability 能力 / psychology 心理 / constraint 约束 / method 方法）
 - `tags`：小类标签，英文逗号分隔，无空格；优先取自 taxonomy，允许补充新标签
 - `sensitivity`：public / normal / sensitive
+- `tier`：core（核心）/ minor（次要）/ skip 不落盘；由 `app/salience.py` 判定
 
 **改字段 = 改契约**，必须同时改 `mem.c`、`memory.py`、本文件，并通知另一个人。
 

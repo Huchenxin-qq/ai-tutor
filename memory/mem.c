@@ -53,6 +53,7 @@ typedef struct Entry {
     char *type;
     char *tags;
     char *sensitivity;
+    char *tier;
     char *text;
     struct Entry *prev;
     struct Entry *next;
@@ -129,11 +130,11 @@ static void index_entry(Entry *e)
 
 static Entry *parse_line(char *line)
 {
-    char *fields[7];
+    char *fields[8];
     int n = 0;
     char *p = line;
 
-    while (n < 6) {
+    while (n < 7) {
         char *bar = strchr(p, '|');
         if (!bar) {
             return NULL;
@@ -142,13 +143,13 @@ static Entry *parse_line(char *line)
         fields[n++] = p;
         p = bar + 1;
     }
-    fields[6] = p;
+    fields[7] = p;
 
-    size_t len = strlen(fields[6]);
-    while (len > 0 && (fields[6][len - 1] == '\n' || fields[6][len - 1] == '\r')) {
-        fields[6][--len] = '\0';
+    size_t len = strlen(fields[7]);
+    while (len > 0 && (fields[7][len - 1] == '\n' || fields[7][len - 1] == '\r')) {
+        fields[7][--len] = '\0';
     }
-    if (fields[6][0] == '\0') {
+    if (fields[7][0] == '\0') {
         return NULL;
     }
 
@@ -163,7 +164,8 @@ static Entry *parse_line(char *line)
     e->type = dup_str(fields[3]);
     e->tags = dup_str(fields[4]);
     e->sensitivity = dup_str(fields[5]);
-    e->text = dup_str(fields[6]);
+    e->tier = dup_str(fields[6]);
+    e->text = dup_str(fields[7]);
     return e;
 }
 
@@ -212,6 +214,8 @@ static void print_entry(const Entry *e)
     print_tags(e->tags);
     fputs(",\"sensitivity\":", stdout);
     json_str(e->sensitivity);
+    fputs(",\"tier\":", stdout);
+    json_str(e->tier);
     fputs(",\"text\":", stdout);
     json_str(e->text);
     putchar('}');

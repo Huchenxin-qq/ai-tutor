@@ -292,10 +292,18 @@ function renderChat(data) {
     root.appendChild(list);
   }
 
-  const entry = document.createElement("p");
-  entry.className = "entry";
-  entry.textContent = `已回写一条经历 #${data.entry.id}`;
-  root.appendChild(entry);
+  if (data.entry) {
+    const entry = document.createElement("p");
+    entry.className = "entry";
+    const tierName = data.salience ? (data.salience.tier === "core" ? "核心" : "次要") : "";
+    entry.textContent = `已回写一条经历 #${data.entry.id}${tierName ? ` · ${tierName}层` : ""}`;
+    root.appendChild(entry);
+  } else if (data.salience) {
+    const skipped = document.createElement("p");
+    skipped.className = "entry";
+    skipped.textContent = `本次信息未入库（${data.salience.reason}）`;
+    root.appendChild(skipped);
+  }
 
   if (data.usage) {
     const usage = document.createElement("p");
@@ -389,6 +397,12 @@ async function loadMemory() {
         const text = document.createElement("span");
         text.textContent = entry.text;
         li.append(idx, text);
+        if (entry.tier === "minor") {
+          const badge = document.createElement("span");
+          badge.className = "tier";
+          badge.textContent = "次要";
+          li.appendChild(badge);
+        }
         list.appendChild(li);
       }
       section.appendChild(list);
