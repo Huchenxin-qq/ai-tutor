@@ -6,7 +6,7 @@ import json
 import os
 from datetime import datetime
 
-from . import llm
+from . import llm, lock
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(BASE, "data")
@@ -36,17 +36,20 @@ def _read() -> dict:
 
 def save_plan(text: str, reason: str = "初次生成", version: int | None = None) -> dict:
     os.makedirs(DATA, exist_ok=True)
-    old = _read()
-    payload = {
-        "text": text,
-        "version": version if version is not None else old.get("version", 0) + 1,
-        "reason": reason,
-        "updated": datetime.now().strftime("%Y-%m-%d %H:%M"),
-    }
-    with open(PLAN, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=2)
-    with open(HISTORY, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    with lock.file_lock(PLAN + ".lock"):
+        old = _read()
+        payload = {
+            "text": text,
+            "version": version if version is not None else old.get("version", 0) + 1,
+            "reason": reason,
+            "updated": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        }
+        tmp = PLAN + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, PLAN)
+        with open(HISTORY, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(payload, ensure_ascii=False) + "\n")
     return payload
 
 

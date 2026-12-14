@@ -13,6 +13,8 @@ data/plan.json
 data/plan_history.jsonl
 
 data/*.bak*
+data/*.lock
+data/*.tmp
 
 *.bak*
 tools/

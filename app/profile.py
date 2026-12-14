@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 
+from . import lock
+
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(BASE, "data")
 SEED = os.path.join(DATA, "seed")
@@ -42,8 +44,11 @@ def build_profile(answers: dict) -> dict:
 
 def save_profile(profile: dict) -> None:
     os.makedirs(DATA, exist_ok=True)
-    with open(PROFILE, "w", encoding="utf-8") as fh:
-        json.dump(profile, fh, ensure_ascii=False, indent=2)
+    with lock.file_lock(PROFILE + ".lock"):
+        tmp = PROFILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(profile, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, PROFILE)
 
 
 def load_profile() -> dict | None:
@@ -54,5 +59,6 @@ def load_profile() -> dict | None:
 
 
 def clear_profile() -> None:
-    if os.path.exists(PROFILE):
-        os.remove(PROFILE)
+    with lock.file_lock(PROFILE + ".lock"):
+        if os.path.exists(PROFILE):
+            os.remove(PROFILE)

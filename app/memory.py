@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from datetime import date, datetime
 
+from . import lock
+
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(BASE, "data")
 SEED = os.path.join(DATA, "seed", "experiences.txt")
@@ -112,23 +114,24 @@ def grouped() -> list[dict]:
 
 def add(source: str, type_: str, tags: list[str], sensitivity: str, text: str, tier: str = "core") -> dict:
     ensure_data()
-    entries = _py_all()
-    next_id = max((e["id"] for e in entries), default=0) + 1
-    entry = {
-        "id": next_id,
-        "date": date.today().isoformat(),
-        "source": source,
-        "type": type_,
-        "tags": tags,
-        "sensitivity": sensitivity,
-        "tier": tier,
-        "text": text.replace("|", "／").replace("\n", " "),
-    }
-    with open(LIVE, "a", encoding="utf-8") as fh:
-        fh.write(
-            f'{entry["id"]}|{entry["date"]}|{entry["source"]}|{entry["type"]}|'
-            f'{",".join(entry["tags"])}|{entry["sensitivity"]}|{entry["tier"]}|{entry["text"]}\n'
-        )
+    with lock.file_lock(LIVE + ".lock"):
+        entries = _py_all()
+        next_id = max((e["id"] for e in entries), default=0) + 1
+        entry = {
+            "id": next_id,
+            "date": date.today().isoformat(),
+            "source": source,
+            "type": type_,
+            "tags": tags,
+            "sensitivity": sensitivity,
+            "tier": tier,
+            "text": text.replace("|", "／").replace("\n", " "),
+        }
+        with open(LIVE, "a", encoding="utf-8") as fh:
+            fh.write(
+                f'{entry["id"]}|{entry["date"]}|{entry["source"]}|{entry["type"]}|'
+                f'{",".join(entry["tags"])}|{entry["sensitivity"]}|{entry["tier"]}|{entry["text"]}\n'
+            )
     return entry
 
 
@@ -144,24 +147,26 @@ def _write_all(entries: list[dict]) -> None:
 
 
 def update(entry_id: int, fields: dict) -> dict | None:
-    entries = _py_all()
-    for entry in entries:
-        if entry["id"] != entry_id:
-            continue
-        for key in ("tags", "text", "sensitivity", "tier", "type"):
-            if key in fields and fields[key] is not None:
-                entry[key] = fields[key]
-        if isinstance(entry["tags"], str):
-            entry["tags"] = [t.strip() for t in entry["tags"].split(",") if t.strip()]
-        entry["text"] = str(entry["text"]).replace("|", "／").replace("\n", " ")
-        _write_all(entries)
-        return entry
+    with lock.file_lock(LIVE + ".lock"):
+        entries = _py_all()
+        for entry in entries:
+            if entry["id"] != entry_id:
+                continue
+            for key in ("tags", "text", "sensitivity", "tier", "type"):
+                if key in fields and fields[key] is not None:
+                    entry[key] = fields[key]
+            if isinstance(entry["tags"], str):
+                entry["tags"] = [t.strip() for t in entry["tags"].split(",") if t.strip()]
+            entry["text"] = str(entry["text"]).replace("|", "／").replace("\n", " ")
+            _write_all(entries)
+            return entry
     return None
 
 
 def delete(entry_id: int) -> bool:
-    entries = [e for e in _py_all() if e["id"] != entry_id]
-    _write_all(entries)
+    with lock.file_lock(LIVE + ".lock"):
+        entries = [e for e in _py_all() if e["id"] != entry_id]
+        _write_all(entries)
     return True
 
 
