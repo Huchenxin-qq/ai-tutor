@@ -55,6 +55,28 @@ def check_sse() -> bool:
     return events[:2] == ["stage", "brief"] and events[-1] == "done" and "role" in events
 
 
+def check_note() -> bool:
+    body = json.dumps(
+        {
+            "text": "这周时间少，每天只有 1 小时；目标院校缩到两所了",
+            "sensitivity": "normal",
+            "replan": True,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        BASE + "/api/note",
+        data=body,
+        headers={"Content-Type": "application/json; charset=utf-8"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    changes = {item["field"]: item["after"] for item in data.get("profile_changes", [])}
+    print("画像变化：", changes, " 计划版本：", (data.get("plan") or {}).get("version"))
+    return "weekly_hours" in changes and bool(data.get("replanned"))
+
+
 def main() -> None:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -64,6 +86,7 @@ def main() -> None:
         "分类标签参与检索": check_recall(),
         "sensitive 单独同意": check_sensitive(),
         "SSE 事件完整": check_sse(),
+        "补充信息更新画像与计划": check_note(),
     }
     print(json.dumps(results, ensure_ascii=False, indent=2))
     if not all(results.values()):

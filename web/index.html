@@ -28,6 +28,7 @@
     <button data-tab="chat"><span class="num">04</span><span>对话</span></button>
     <button data-tab="checkin"><span class="num">05</span><span>打卡</span></button>
     <button data-tab="memory"><span class="num">06</span><span>记忆</span></button>
+    <button data-tab="note"><span class="num">07</span><span>补充</span></button>
   </nav>
 
   <main>
@@ -110,6 +111,27 @@
         <button id="refresh-memory" class="ghost">刷新</button>
       </div>
       <div id="memory-box"></div>
+    </section>
+
+    <section id="tab-note" class="panel" hidden>
+      <div class="hero">
+        <h2>直接补充信息</h2>
+        <p>不用打卡。把现在的情况写下来：目标变了、时间变少、卡在哪、最近在担心什么。保存后更新记忆库与画像，并可顺带重排计划。</p>
+      </div>
+      <textarea id="note-text" rows="5" placeholder="例如：这周把极限定义看完了，ε-δ 还是没感觉；另外目标院校缩到两所了"></textarea>
+      <div class="row">
+        <select id="note-sensitivity">
+          <option value="normal">普通</option>
+          <option value="sensitive">敏感（默认不外发）</option>
+          <option value="public">公开</option>
+        </select>
+        <label class="check"><input type="checkbox" id="note-replan" checked> 保存后按最近信息重排计划</label>
+      </div>
+      <div class="actions">
+        <button id="save-note" class="primary">保存并更新画像</button>
+        <span id="note-msg" class="msg">只改画像已有字段，不改数据契约</span>
+      </div>
+      <div id="note-result"></div>
     </section>
   </main>
 

@@ -562,6 +562,77 @@ $("#clear-profile").addEventListener("click", async () => {
 
 $("#refresh-memory").addEventListener("click", loadMemory);
 
+function fmtValue(value) {
+  if (Array.isArray(value)) return value.length ? value.join("、") : "（空）";
+  return value === undefined || value === null || value === "" ? "（空）" : value;
+}
+
+$("#save-note").addEventListener("click", async () => {
+  const text = $("#note-text").value.trim();
+  const msg = $("#note-msg");
+  if (!text) {
+    msg.textContent = "先写点什么";
+    msg.className = "msg error";
+    return;
+  }
+  const button = $("#save-note");
+  try {
+    button.disabled = true;
+    button.textContent = "保存并更新中…";
+    msg.textContent = "";
+    msg.className = "msg";
+    const data = await api("/api/note", {
+      text,
+      sensitivity: $("#note-sensitivity").value,
+      replan: $("#note-replan").checked,
+    });
+    if (data.skipped) {
+      $("#note-result").innerHTML =
+        `<p class="msg">这条信息太短或属于寒暄，没有入库（${data.salience.reason}）。</p>`;
+      return;
+    }
+    let html = `<p class="entry">已写入记忆 #${data.entry.id} · ${data.entry.tier === "core" ? "核心层" : "次要层"}</p>`;
+    if (data.classification) {
+      const tags = (data.classification.tags || []).join("、") || "无标签";
+      html += `<p class="msg">归类：${data.classification.name} · ${tags}</p>`;
+    }
+    const changes = data.profile_changes || [];
+    if (changes.length) {
+      html += '<p class="section-title">画像更新</p><ul class="slices">' +
+        changes.map((ch) =>
+          `<li><span class="idx">${LABELS[ch.field] || ch.field}</span><span>${fmtValue(ch.before)} → ${fmtValue(ch.after)}</span></li>`
+        ).join("") + "</ul>";
+    } else {
+      html += `<p class="entry">画像没有变化：${data.profile_reason || "没有可更新的字段"}</p>`;
+    }
+    if (data.replanned && data.plan) {
+      html += `<p class="entry">计划已更新为第 ${data.plan.version} 版 · ${data.plan.reason}</p>`;
+    } else if (data.plan && data.plan.error) {
+      html += `<p class="msg error">计划重排失败：${data.plan.error}</p>`;
+    }
+    if (state.mock) {
+      html += '<p class="msg">当前是 mock 模式：画像更新与重排由本地规则模拟。</p>';
+    }
+    $("#note-result").innerHTML = html;
+    if (data.profile) {
+      state.profile = data.profile;
+      renderProfile();
+    }
+    if (data.plan && data.plan.text) {
+      state.plan = data.plan;
+      renderPlan();
+    }
+    $("#note-text").value = "";
+    loadMemory();
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.className = "msg error";
+  } finally {
+    button.disabled = false;
+    button.textContent = "保存并更新画像";
+  }
+});
+
 $("#user-key").addEventListener("input", (event) => {
   const value = event.target.value.trim();
   if (value) localStorage.setItem("llmKey", value);
@@ -625,7 +696,7 @@ document.querySelectorAll("#ratings .opt").forEach((btn) => {
     renderMastery(state.mastery);
     loadMemory();
     const initial = location.hash.replace("#", "");
-    if (["quiz", "profile", "plan", "chat", "checkin", "memory"].includes(initial)) switchTab(initial);
+    if (["quiz", "profile", "plan", "chat", "checkin", "memory", "note"].includes(initial)) switchTab(initial);
   } catch (err) {
     $("#status").textContent = "服务未启动：" + err.message;
   }

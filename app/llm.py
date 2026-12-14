@@ -125,6 +125,21 @@ def chat(
 
 
 def mock_reply(system: str, user: str) -> str:
+    if "画像更新" in system:
+        updates = {}
+        if "时间" in user:
+            updates["weekly_hours"] = "3-6 小时"
+        if "两所" in user:
+            updates["target"] = "两三个"
+        return json.dumps(
+            {"updates": updates, "reason": "mock 模式：按关键词模拟画像更新"}, ensure_ascii=False
+        )
+    if "问题驱动重排" in system:
+        return (
+            "【观察】最近的提问仍集中在极限与考研方向，和原计划假设一致。\n"
+            "【调整】维持主线；本周练习缩到 20–25 分钟一个单元，优先处理约分与等价无穷小判定。\n"
+            "【下次检查】新问题是否还卡在同一处，自评是否从「不会」升到「半懂」。"
+        )
     if "计划引擎" in system:
         return (
             "【四阶段路线】\n"

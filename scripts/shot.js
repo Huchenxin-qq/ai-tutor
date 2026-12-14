@@ -1,6 +1,8 @@
-﻿// 鐢?Edge 鏃犲ご + CDP 鎴晫闈㈠浘锛堜粎寮€鍙戞湡鐢紝涓嶅弬涓庤繍琛屾椂锛夈€?// 鐢ㄦ硶锛歯ode tools/shot.js <scenario> <out.png>
-// 鍦烘櫙锛歲uiz profile plan chat checkin memory radar timeline
-// 闇€瑕佸厛鍦ㄥ悓涓€绔彛璧锋湇鍔★紙榛樿 8010锛屽彲鐢?PORT 瑕嗙洊锛夈€?
+// 用 Edge 无头 + CDP 截界面图（仅开发期用，不参与运行时）。
+// 用法：node scripts/shot.js <scenario> <out.png>
+// 场景：quiz profile plan chat checkin memory note
+// 需要先在 8010 端口起服务（可用 PORT 覆盖）。
+
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -65,7 +67,7 @@ async function waitFor(cdp, expression, timeout = 15000) {
     if (await evaluate(cdp, `Boolean(${expression})`)) return true;
     await sleep(250);
   }
-  throw new Error("绛夊緟瓒呮椂锛? + expression);
+  throw new Error("等待超时：" + expression);
 }
 
 async function main() {
@@ -94,7 +96,7 @@ async function main() {
       await sleep(250);
     }
   }
-  if (!version) throw new Error("Edge 璋冭瘯绔彛娌¤捣鏉?);
+  if (!version) throw new Error("Edge 调试端口没起来");
 
   const browser = await connect(version.webSocketDebuggerUrl);
   const tab = await browser.send("Target.createTarget", { url: "about:blank" });
@@ -110,8 +112,7 @@ async function main() {
     mobile: false,
   });
 
-  const hash = ["chat", "checkin", "memory", "radar", "timeline"].includes(scenario) ? scenario : scenario;
-  await cdp.send("Page.navigate", { url: `${BASE}/#${hash}` });
+  await cdp.send("Page.navigate", { url: `${BASE}/#${scenario}` });
   await sleep(1500);
 
   if (scenario === "chat") {
@@ -119,7 +120,7 @@ async function main() {
       cdp,
       `(() => {
         const box = document.querySelector("#question");
-        box.value = "楂樻暟鏋侀檺瀛︿笉浼氾紝杩樻媴蹇冭€冪爺鏂瑰悜锛屾渶杩戝緢鐒﹁檻";
+        box.value = "高数极限学不会，还担心考研方向，最近很焦虑";
         box.dispatchEvent(new Event("input", { bubbles: true }));
         document.querySelector("#ask").click();
         return true;
@@ -133,7 +134,7 @@ async function main() {
       cdp,
       `(() => {
         document.querySelector("#minutes").value = "40";
-        document.querySelector("#note").value = "绛変环鏃犵┓灏忓姞鍑忔硶涓嶆暍鐢?;
+        document.querySelector("#note").value = "等价无穷小加减法不敢用";
         document.querySelector("#check").click();
         return true;
       })()`
@@ -141,23 +142,23 @@ async function main() {
     await waitFor(cdp, `document.querySelector("#checkin-result .entry")`, 30000);
     await sleep(800);
     await evaluate(cdp, `window.scrollTo(0, 0)`);
+  } else if (scenario === "note") {
+    await evaluate(
+      cdp,
+      `(() => {
+        document.querySelector("#note-text").value = "这周时间少，每天只有 1 小时，目标院校缩到两所了；极限定义看得懂，ε-δ 还是没感觉";
+        document.querySelector("#note-text").dispatchEvent(new Event("input", { bubbles: true }));
+        document.querySelector("#save-note").click();
+        return true;
+      })()`
+    );
+    await waitFor(cdp, `document.querySelector("#note-result .entry")`, 30000);
+    await sleep(1000);
+    await evaluate(cdp, `window.scrollTo(0, 0)`);
   } else if (scenario === "memory") {
     await evaluate(cdp, `document.querySelector('[data-tab="memory"]').click()`);
     await waitFor(cdp, `document.querySelectorAll(".mgroup").length > 0`, 15000);
     await sleep(500);
-  } else if (scenario === "radar" || scenario === "timeline") {
-    await evaluate(cdp, `document.querySelector('[data-tab="checkin"]').click()`);
-    await waitFor(cdp, `document.querySelector("#radar") || document.querySelector("#timeline")`, 15000);
-    await sleep(700);
-    await evaluate(
-      cdp,
-      `(() => {
-        const el = document.querySelector("#${scenario}");
-        el.scrollIntoView({ block: "center" });
-        return true;
-      })()`
-    );
-    await sleep(400);
   } else {
     await evaluate(cdp, `document.querySelector('[data-tab="${scenario}"]').click()`);
     await sleep(1200);
@@ -175,4 +176,3 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
-

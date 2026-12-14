@@ -145,6 +145,9 @@ class Handler(SimpleHTTPRequestHandler):
                 entry = memory.add(
                     "qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q, tier=s["tier"]
                 )
+            plan_update = self._auto_replan(p, key)
+            if plan_update:
+                self._sse("replan", {"plan": plan_update})
             self._sse(
                 "done",
                 {
@@ -155,6 +158,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "answers": answers,
                     "summary": router.aggregate(answers) if answers else "",
                     "entry": entry,
+                    "replan": plan_update,
                     "usage": llm.usage_delta(before),
                 },
             )
@@ -163,6 +167,20 @@ class Handler(SimpleHTTPRequestHandler):
                 self._sse("error", {"message": str(exc)})
             except Exception:  # noqa: BLE001
                 pass
+
+    def _auto_replan(self, p, key):
+        """每 REPLAN_EVERY 条新提问重排一次；失败不影响主回答。"""
+        if not p or not plan.question_replan_due():
+            return None
+        try:
+            signals = plan.recent_questions(12)
+            text = plan.replan_from_questions(p, signals, plan.load_plan(), api_key=key)
+            meta = plan.save_plan(
+                text, reason=f"按最近 {len(signals)} 条提问重排", qa_seen=plan.qa_count()
+            )
+            return {"text": text, **meta}
+        except Exception as exc:  # noqa: BLE001
+            return {"error": str(exc)}
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -264,6 +282,7 @@ class Handler(SimpleHTTPRequestHandler):
                     entry = memory.add(
                         "qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q, tier=s["tier"]
                     )
+                plan_update = self._auto_replan(p, key)
                 return self._json(
                     {
                         "roles": roles,
@@ -274,7 +293,61 @@ class Handler(SimpleHTTPRequestHandler):
                         "answers": answers,
                         "summary": router.aggregate(answers),
                         "entry": entry,
+                        "replan": plan_update,
                         "usage": llm.usage_delta(before),
+                    }
+                )
+            if path == "/api/note":
+                text = (data.get("text") or "").strip()
+                if len(text) < 4:
+                    return self._json({"error": "请至少写 4 个字"}, 400)
+                key = self._user_key()
+                c = classify.classify(text, hotness.tag_counts(), api_key=key)
+                tags = (data.get("tags") or c["tags"] or ["补充"])[:6]
+                sensitivity = (data.get("sensitivity") or "normal").strip()
+                if sensitivity not in {"public", "normal", "sensitive"}:
+                    return self._json({"error": "sensitivity 取值不合法"}, 400)
+                s = salience.decide(text, tags, "self")
+                if s["tier"] == "skip":
+                    return self._json(
+                        {
+                            "skipped": True,
+                            "classification": c,
+                            "salience": s,
+                            "profile": profile.load_profile(),
+                            "profile_changes": [],
+                        }
+                    )
+                entry = memory.add("self", c["category"], tags, sensitivity, text, tier=s["tier"])
+                p = profile.load_profile()
+                update = {"profile": p, "changes": [], "reason": "还没有画像，先做问卷"}
+                if p:
+                    update = profile.update_from_text(p, text, api_key=key)
+                plan_update = None
+                if data.get("replan", True) and plan.load_plan() and update.get("profile"):
+                    try:
+                        signals = plan.recent_signals(12)
+                        new_text = plan.replan_from_questions(
+                            update["profile"], signals, plan.load_plan(), api_key=key
+                        )
+                        plan_update = {
+                            "text": new_text,
+                            **plan.save_plan(
+                                new_text, reason="信息录入后重排", qa_seen=plan.qa_count()
+                            ),
+                        }
+                    except Exception as exc:  # noqa: BLE001
+                        plan_update = {"error": str(exc)}
+                return self._json(
+                    {
+                        "entry": entry,
+                        "classification": c,
+                        "salience": s,
+                        "profile": update.get("profile"),
+                        "profile_changes": update.get("changes", []),
+                        "profile_reason": update.get("reason", ""),
+                        "replanned": bool(plan_update and "text" in plan_update),
+                        "plan": plan_update,
                     }
                 )
             if path == "/api/checkin":
