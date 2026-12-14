@@ -3,6 +3,8 @@
 《计算与智能导论》团队作品（两人）。当前进度：**窄链路已跑通**
 （问卷 → 画像 → 计划 → 下级角色 → 汇总 → 回写），可离线用 mock 演示。
 
+仓库：https://gitee.com/nuaa-huchenxin/ai-tutor
+
 ## 快速开始
 
 ```powershell
