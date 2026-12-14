@@ -29,7 +29,13 @@ def names() -> dict[str, str]:
     return {c["key"]: c["name"] for c in taxonomy()}
 
 
-def _rule(text: str) -> dict | None:
+def _tag_home() -> dict[str, str]:
+    return {tag: c["key"] for c in taxonomy() for tag in c["tags"]}
+
+
+def _rule(text: str, recent: dict[str, int] | None = None) -> dict | None:
+    recent = recent or {}
+    home = _tag_home()
     hits: list[tuple[str, str]] = []
     for category in taxonomy():
         for tag in category["tags"]:
@@ -39,17 +45,23 @@ def _rule(text: str) -> dict | None:
         return None
     counts: dict[str, int] = {}
     first_pos: dict[str, int] = {}
+    hot_cat: dict[str, int] = {}
     for key, tag in hits:
-        counts[key] = counts.get(key, 0) + 1
+        counts[key] = counts.get(key, 0) + 1 + 0.5 * recent.get(tag, 0)
         pos = text.find(tag)
         first_pos[key] = min(first_pos.get(key, pos), pos)
-    # 命中数相同时，取文中先出现的那个类，避免「压力+考研」被判成目标
-    best = max(counts, key=lambda k: (counts[k], -first_pos[k]))
+    for tag, count in recent.items():
+        key = home.get(tag)
+        if key:
+            hot_cat[key] = hot_cat.get(key, 0) + count
+    # 命中数相同时，取近期更热的大类；再相同则取文中先出现的
+    best = max(counts, key=lambda k: (counts[k], hot_cat.get(k, 0), -first_pos[k]))
     tags: list[str] = []
     for key, tag in hits:
         if key == best and tag not in tags:
             tags.append(tag)
-    return {"category": best, "tags": tags[:6], "source": "rule"}
+    boosted = {t: recent[t] for t in tags if recent.get(t)}
+    return {"category": best, "tags": tags[:6], "source": "rule", "hot": boosted}
 
 
 def _model(text: str) -> dict:
@@ -72,9 +84,9 @@ def _model(text: str) -> dict:
     return {"category": category, "tags": tags, "source": "model"}
 
 
-def classify(text: str) -> dict:
+def classify(text: str, recent: dict[str, int] | None = None) -> dict:
     text = (text or "").strip()
-    result = _rule(text)
+    result = _rule(text, recent)
     if not result and len(text) >= 8:
         try:
             result = _model(text)

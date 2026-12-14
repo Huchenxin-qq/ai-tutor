@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from app import brief as brief_mod
-from app import classify, llm, mastery, memory, plan, profile, router
+from app import classify, hotness, llm, mastery, memory, plan, profile, router
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
@@ -36,7 +36,13 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/memory":
-            return self._json({"groups": memory.grouped(), "names": classify.names()})
+            return self._json(
+                {
+                    "groups": memory.grouped(),
+                    "names": classify.names(),
+                    "hot": hotness.tag_counts(),
+                }
+            )
         if path == "/api/state":
             meta = plan.load_meta()
             return self._json(
@@ -85,7 +91,7 @@ class Handler(SimpleHTTPRequestHandler):
                         )
                     )
                 answers = dict(pairs)
-                c = classify.classify(q)
+                c = classify.classify(q, hotness.tag_counts())
                 entry = memory.add("qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q)
                 return self._json(
                     {
@@ -105,7 +111,7 @@ class Handler(SimpleHTTPRequestHandler):
                 rating = data.get("rating") or "半懂"
                 note = (data.get("note") or "").strip()
                 text = f"学习 {subject} {minutes} 分钟（{rating}）" + (f"：{note}" if note else "")
-                c = classify.classify(text + " " + note)
+                c = classify.classify(text + " " + note, hotness.tag_counts())
                 tags = sorted({subject, *c["tags"]})
                 entry = memory.add("review", c["category"] if c["tags"] else "subject", tags, "normal", text)
                 result = {

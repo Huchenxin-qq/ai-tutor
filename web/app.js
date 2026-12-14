@@ -240,7 +240,9 @@ function renderChat(data) {
   if (data.classification) {
     const line = document.createElement("p");
     line.className = "msg";
-    line.textContent = `归类：${data.classification.name} · ${(data.classification.tags || []).join("、") || "无标签"}（${data.classification.source === "model" ? "模型判断" : "规则匹配"}）`;
+    const hot = Object.entries(data.classification.hot || {}).map(([tag, count]) => `${tag}×${count}`).join("、");
+    line.textContent = `归类：${data.classification.name} · ${(data.classification.tags || []).join("、") || "无标签"}`
+      + `（${data.classification.source === "model" ? "模型判断" : "规则匹配"}${hot ? " · 近期热度 " + hot : ""}）`;
     root.appendChild(line);
   }
 
@@ -328,6 +330,24 @@ async function loadMemory() {
     if (!data.groups.length) {
       box.textContent = "还没有记忆条目。";
       return;
+    }
+    const hot = Object.entries(data.hot || {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    if (hot.length) {
+      const hotBox = document.createElement("section");
+      hotBox.className = "mgroup";
+      const hotTitle = document.createElement("h3");
+      hotTitle.textContent = "近 10 次提问热点";
+      hotBox.appendChild(hotTitle);
+      const hotChips = document.createElement("div");
+      hotChips.className = "chips";
+      for (const [tag, count] of hot) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = `${tag} ${count}`;
+        hotChips.appendChild(chip);
+      }
+      hotBox.appendChild(hotChips);
+      box.appendChild(hotBox);
     }
     for (const group of data.groups) {
       if (!group.count) continue;
@@ -431,7 +451,8 @@ $("#check").addEventListener("click", async () => {
     const data = await api("/api/checkin", { subject, minutes, rating: state.rating, note });
     let html = `<p class="entry">已记录 #${data.entry.id}：${data.entry.text}</p>`;
     if (data.classification) {
-      html += `<p class="msg">归类：${data.classification.name} · ${(data.classification.tags || []).join("、") || "无标签"}</p>`;
+      const hot = Object.entries(data.classification.hot || {}).map(([t, c]) => `${t}×${c}`).join("、");
+      html += `<p class="msg">归类：${data.classification.name} · ${(data.classification.tags || []).join("、") || "无标签"}${hot ? "（近期热度 " + hot + "）" : ""}</p>`;
     }
     if (data.replanned && data.plan) {
       state.plan = data.plan;
