@@ -1,11 +1,11 @@
-# 把本地仓库推到 Gitee
-# 用法：
-#   1. 在 Gitee 新建一个空仓库（不要勾选初始化 README）
-#   2. 复制仓库的 HTTPS 地址
-#   3. 在本目录执行：
-#        powershell -NoProfile -ExecutionPolicy Bypass -File .\push-to-gitee.ps1 -RemoteUrl "https://gitee.com/你的用户名/ai-tutor.git"
+# Push the local repository to Gitee.
+# Usage:
+#   1. Create an empty repository on gitee.com (do NOT initialize README).
+#   2. Copy the HTTPS URL.
+#   3. Run:
+#        powershell -NoProfile -ExecutionPolicy Bypass -File .\push-to-gitee.ps1 -RemoteUrl "https://gitee.com/USER/ai-tutor.git"
 #
-# 首次推送会要求输入 Gitee 用户名和密码/私人令牌。
+# Keep this file ASCII-only: Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI.
 
 param(
     [Parameter(Mandatory = $true)][string]$RemoteUrl,
@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not (git rev-parse --is-inside-work-tree 2>$null)) {
-    throw "当前目录不是 git 仓库"
+    throw "Not a git repository."
 }
 
 $existing = git remote 2>$null
@@ -26,4 +26,7 @@ git remote add origin $RemoteUrl
 
 Write-Host "remote: $RemoteUrl"
 git push -u origin $Branch
-Write-Host "完成。去仓库页面确认文件已上传，把仓库链接填进作品介绍文档。"
+if ($LASTEXITCODE -ne 0) {
+    throw "Push failed with exit code $LASTEXITCODE"
+}
+Write-Host "Done. Open the repository page and copy its URL into the report."
