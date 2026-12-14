@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date
 
-from . import llm, memory
+from . import hotness, llm, memory
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROLE_ORDER = {"subject": 1, "career": 2, "psychology": 3}
@@ -30,15 +31,45 @@ def tags_for(question: str, roles: list[str]) -> list[str]:
 
 def context_for(question: str, consent_sensitive: bool = False) -> list[dict]:
     wanted = {w for words in KEYWORDS.values() for w in words if w in question}
-    picked = [e for e in memory.all_entries() if wanted & set(e["tags"])]
-    if not consent_sensitive:
-        picked = [e for e in picked if e["sensitivity"] != "sensitive"]
-    # 核心层优先；核心条目够多时，次要层不占上下文
-    cores = sorted((e for e in picked if e.get("tier") != "minor"), key=lambda e: e["date"], reverse=True)
-    minors = sorted((e for e in picked if e.get("tier") == "minor"), key=lambda e: e["date"], reverse=True)
-    if len(cores) >= 3:
-        return cores[:6]
-    return (cores + minors)[:6]
+    recent = hotness.tag_counts()
+    today = date.today()
+
+    scored: list[tuple[float, dict, list[str]]] = []
+    for entry in memory.all_entries():
+        matched = wanted & set(entry["tags"])
+        if not matched:
+            continue
+        if not consent_sensitive and entry["sensitivity"] == "sensitive":
+            continue
+        score = 2.0 if entry.get("tier") != "minor" else 1.0
+        score += 0.5 * sum(recent.get(tag, 0) for tag in matched)
+        if entry["type"] in {"goal", "psychology", "constraint"}:
+            score += 0.5
+        try:
+            days = (today - date.fromisoformat(entry["date"])).days
+        except ValueError:
+            days = 999
+        score += max(0.0, 1.0 - days / 60.0)
+        scored.append((score, entry, sorted(matched)))
+
+    scored.sort(key=lambda item: (item[0], item[1]["date"]), reverse=True)
+
+    # 核心层够 3 条就不让次要层占上下文
+    cores = [s for s in scored if s[1].get("tier") != "minor"]
+    pool = cores if len(cores) >= 3 else scored
+    picked: list[dict] = []
+    seen: set[str] = set()
+    for score, entry, matched in pool:
+        if entry["text"] in seen:
+            continue
+        seen.add(entry["text"])
+        item = dict(entry)
+        item["matched"] = matched
+        item["score"] = round(score, 2)
+        picked.append(item)
+        if len(picked) >= 6:
+            break
+    return picked
 
 
 def ask_role(role: str, question: str, summary: str, task: str, context: list[dict]) -> str:

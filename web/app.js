@@ -286,7 +286,8 @@ function renderChat(data) {
     data.context.forEach((e, i) => {
       const li = document.createElement("li");
       li.innerHTML = `<span class="idx">0${i + 1}</span><span></span>`;
-      li.lastChild.textContent = `#${e.id} ${e.text}`;
+      const hit = e.matched && e.matched.length ? ` · 命中 ${e.matched.join("、")}` : "";
+      li.lastChild.textContent = `#${e.id} ${e.text}${hit}`;
       list.appendChild(li);
     });
     root.appendChild(list);

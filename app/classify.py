@@ -64,13 +64,15 @@ def _rule(text: str, recent: dict[str, int] | None = None) -> dict | None:
     return {"category": best, "tags": tags[:6], "source": "rule", "hot": boosted}
 
 
-def _model(text: str) -> dict:
+def _model(text: str, recent: dict[str, int] | None = None) -> dict:
+    hot = "、".join(f"{tag}×{count}" for tag, count in sorted((recent or {}).items(), key=lambda kv: -kv[1])[:8])
     system = (
         "你是信息分类器。给定一段用户信息，从下面的大类里选一个，并打 2-5 个标签。\n"
         + json.dumps(
             [{"key": c["key"], "name": c["name"], "tags": c["tags"]} for c in taxonomy()],
             ensure_ascii=False,
         )
+        + (f"\n用户近期关注：{hot}。若本次信息确实相关，优先使用这些标签。" if hot else "")
         + '\n只输出 JSON：{"category":"大类key","tags":["标签"]}，不要解释。'
     )
     raw = llm.chat(system, text, temperature=0, max_tokens=500)
@@ -89,7 +91,7 @@ def classify(text: str, recent: dict[str, int] | None = None) -> dict:
     result = _rule(text, recent)
     if not result and len(text) >= 8:
         try:
-            result = _model(text)
+            result = _model(text, recent)
         except Exception:  # noqa: BLE001
             result = None
     if not result:
