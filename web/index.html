@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 个人学习导师</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232f5d50'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='serif'>导</text></svg>">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header class="topbar">
@@ -27,6 +27,7 @@
     <button data-tab="plan"><span class="num">03</span><span>计划</span></button>
     <button data-tab="chat"><span class="num">04</span><span>对话</span></button>
     <button data-tab="checkin"><span class="num">05</span><span>打卡</span></button>
+    <button data-tab="memory"><span class="num">06</span><span>记忆</span></button>
   </nav>
 
   <main>
@@ -95,8 +96,13 @@
       <div id="checkin-result"></div>
       <div class="mastery" id="mastery"></div>
     </section>
+
+    <section id="tab-memory" class="panel" hidden>
+      <p class="hint">记忆按「大类 → 标签」两级组织。大类固定，标签随信息自动打。</p>
+      <div id="memory-box"></div>
+    </section>
   </main>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

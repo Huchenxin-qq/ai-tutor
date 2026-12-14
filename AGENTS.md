@@ -25,8 +25,8 @@ id|date|source|type|tags|sensitivity|text
 ```
 
 - `source`：self / survey / review / qa / sub-ai
-- `type`：subject / ability / psychology / goal / constraint
-- `tags`：英文逗号分隔，无空格
+- `type`：大类 key，取值见 `data/taxonomy.json`（subject 学习 / goal 目标 / ability 能力 / psychology 心理 / constraint 约束 / method 方法）
+- `tags`：小类标签，英文逗号分隔，无空格；优先取自 taxonomy，允许补充新标签
 - `sensitivity`：public / normal / sensitive
 
 **改字段 = 改契约**，必须同时改 `mem.c`、`memory.py`、本文件，并通知另一个人。

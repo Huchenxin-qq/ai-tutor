@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from app import brief as brief_mod
-from app import llm, mastery, memory, plan, profile, router
+from app import classify, llm, mastery, memory, plan, profile, router
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
@@ -34,7 +34,10 @@ class Handler(SimpleHTTPRequestHandler):
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
     def do_GET(self):
-        if urlparse(self.path).path == "/api/state":
+        path = urlparse(self.path).path
+        if path == "/api/memory":
+            return self._json({"groups": memory.grouped(), "names": classify.names()})
+        if path == "/api/state":
             meta = plan.load_meta()
             return self._json(
                 {
@@ -82,10 +85,12 @@ class Handler(SimpleHTTPRequestHandler):
                         )
                     )
                 answers = dict(pairs)
-                entry = memory.add("qa", roles[0], router.tags_for(q, roles), "normal", q)
+                c = classify.classify(q)
+                entry = memory.add("qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q)
                 return self._json(
                     {
                         "roles": roles,
+                        "classification": c,
                         "brief": brief,
                         "context": ctx,
                         "answers": answers,
@@ -100,8 +105,15 @@ class Handler(SimpleHTTPRequestHandler):
                 rating = data.get("rating") or "半懂"
                 note = (data.get("note") or "").strip()
                 text = f"学习 {subject} {minutes} 分钟（{rating}）" + (f"：{note}" if note else "")
-                entry = memory.add("review", "ability", ["打卡", subject], "normal", text)
-                result = {"entry": entry, "mastery": mastery.stats(), "replanned": False}
+                c = classify.classify(text + " " + note)
+                tags = sorted({subject, *c["tags"]})
+                entry = memory.add("review", c["category"] if c["tags"] else "subject", tags, "normal", text)
+                result = {
+                    "entry": entry,
+                    "classification": c,
+                    "mastery": mastery.stats(),
+                    "replanned": False,
+                }
                 p = profile.load_profile()
                 if p:
                     try:

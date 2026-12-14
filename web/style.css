@@ -317,6 +317,22 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .mbar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s ease; }
 .mval { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: right; }
 
+.mgroup { margin-bottom: 30px; }
+.mgroup h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mcount {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .kv { display: grid; grid-template-columns: 100px 1fr; gap: 9px 16px; margin: 0; }
 .kv dt { color: var(--muted); font-size: 13px; }
 .kv dd { margin: 0; }

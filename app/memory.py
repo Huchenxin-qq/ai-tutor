@@ -62,6 +62,53 @@ def find(tag: str) -> list[dict]:
     return _call_c("find", LIVE, tag) or [e for e in _py_all() if tag in e["tags"]]
 
 
+def find_category(category: str) -> list[dict]:
+    ensure_data()
+    return _call_c("cat", LIVE, category) or [e for e in _py_all() if e["type"] == category]
+
+
+def grouped() -> list[dict]:
+    """按「大类 → 标签」两级汇总，供界面浏览。"""
+    from . import classify
+
+    entries = all_entries()
+    groups = []
+    for cat in classify.taxonomy():
+        items = sorted(
+            (e for e in entries if e["type"] == cat["key"]),
+            key=lambda e: e["date"],
+            reverse=True,
+        )
+        counts: dict[str, int] = {}
+        for entry in items:
+            for tag in entry["tags"]:
+                counts[tag] = counts.get(tag, 0) + 1
+        groups.append(
+            {
+                "key": cat["key"],
+                "name": cat["name"],
+                "desc": cat.get("desc", ""),
+                "count": len(items),
+                "tags": [{"tag": t, "count": c} for t, c in sorted(counts.items(), key=lambda kv: -kv[1])],
+                "entries": items[:20],
+            }
+        )
+    known = {c["key"] for c in classify.taxonomy()}
+    rest = [e for e in entries if e["type"] not in known]
+    if rest:
+        groups.append(
+            {
+                "key": "other",
+                "name": "未分类",
+                "desc": "旧数据或未命中分类",
+                "count": len(rest),
+                "tags": [],
+                "entries": rest[:20],
+            }
+        )
+    return groups
+
+
 def add(source: str, type_: str, tags: list[str], sensitivity: str, text: str) -> dict:
     ensure_data()
     entries = _py_all()

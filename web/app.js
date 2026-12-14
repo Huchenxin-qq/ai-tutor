@@ -237,6 +237,13 @@ function renderChat(data) {
     root.appendChild(card);
   }
 
+  if (data.classification) {
+    const line = document.createElement("p");
+    line.className = "msg";
+    line.textContent = `归类：${data.classification.name} · ${(data.classification.tags || []).join("、") || "无标签"}（${data.classification.source === "model" ? "模型判断" : "规则匹配"}）`;
+    root.appendChild(line);
+  }
+
   const chips = document.createElement("div");
   chips.className = "chips";
   data.roles.forEach((role, i) => {
@@ -307,8 +314,70 @@ function switchTab(name) {
 }
 
 document.querySelectorAll(".steps button").forEach((btn) => {
-  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  btn.addEventListener("click", () => {
+    switchTab(btn.dataset.tab);
+    if (btn.dataset.tab === "memory") loadMemory();
+  });
 });
+
+async function loadMemory() {
+  const box = $("#memory-box");
+  try {
+    const data = await api("/api/memory");
+    box.innerHTML = "";
+    if (!data.groups.length) {
+      box.textContent = "还没有记忆条目。";
+      return;
+    }
+    for (const group of data.groups) {
+      if (!group.count) continue;
+      const section = document.createElement("section");
+      section.className = "mgroup";
+
+      const title = document.createElement("h3");
+      title.textContent = group.name;
+      const count = document.createElement("span");
+      count.className = "mcount";
+      count.textContent = group.count;
+      title.appendChild(count);
+      section.appendChild(title);
+
+      if (group.desc) {
+        const desc = document.createElement("p");
+        desc.className = "hint";
+        desc.textContent = group.desc;
+        section.appendChild(desc);
+      }
+
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (const tag of group.tags.slice(0, 10)) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = `${tag.tag} ${tag.count}`;
+        chips.appendChild(chip);
+      }
+      section.appendChild(chips);
+
+      const list = document.createElement("ul");
+      list.className = "slices";
+      for (const entry of group.entries.slice(0, 5)) {
+        const li = document.createElement("li");
+        const idx = document.createElement("span");
+        idx.className = "idx";
+        idx.textContent = `#${entry.id}`;
+        const text = document.createElement("span");
+        text.textContent = entry.text;
+        li.append(idx, text);
+        list.appendChild(li);
+      }
+      section.appendChild(list);
+      box.appendChild(section);
+    }
+  } catch (err) {
+    box.textContent = "加载失败：" + err.message;
+  }
+}
 
 $("#submit-quiz").addEventListener("click", async () => {
   const msg = $("#quiz-msg");
@@ -361,6 +430,9 @@ $("#check").addEventListener("click", async () => {
     button.textContent = "记录并重排中…";
     const data = await api("/api/checkin", { subject, minutes, rating: state.rating, note });
     let html = `<p class="entry">已记录 #${data.entry.id}：${data.entry.text}</p>`;
+    if (data.classification) {
+      html += `<p class="msg">归类：${data.classification.name} · ${(data.classification.tags || []).join("、") || "无标签"}</p>`;
+    }
     if (data.replanned && data.plan) {
       state.plan = data.plan;
       renderPlan();
@@ -401,8 +473,9 @@ document.querySelectorAll("#ratings .opt").forEach((btn) => {
     renderProfile();
     renderPlan();
     renderMastery(state.mastery);
+    loadMemory();
     const initial = location.hash.replace("#", "");
-    if (["quiz", "profile", "plan", "chat", "checkin"].includes(initial)) switchTab(initial);
+    if (["quiz", "profile", "plan", "chat", "checkin", "memory"].includes(initial)) switchTab(initial);
   } catch (err) {
     $("#status").textContent = "服务未启动：" + err.message;
   }

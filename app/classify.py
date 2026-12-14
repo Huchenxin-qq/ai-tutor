@@ -1,0 +1,86 @@
+"""信息分类：先定大类（学习/目标/能力/心理/约束/方法），再打标签。
+
+规则优先（零成本），规则命中不了才调用模型；模型失败回退默认大类。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+
+from . import llm
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TAXONOMY = os.path.join(BASE, "data", "taxonomy.json")
+
+_CACHE: dict | None = None
+
+
+def taxonomy() -> list[dict]:
+    global _CACHE
+    if _CACHE is None:
+        with open(TAXONOMY, encoding="utf-8") as fh:
+            _CACHE = json.load(fh)["categories"]
+    return _CACHE
+
+
+def names() -> dict[str, str]:
+    return {c["key"]: c["name"] for c in taxonomy()}
+
+
+def _rule(text: str) -> dict | None:
+    hits: list[tuple[str, str]] = []
+    for category in taxonomy():
+        for tag in category["tags"]:
+            if tag in text:
+                hits.append((category["key"], tag))
+    if not hits:
+        return None
+    counts: dict[str, int] = {}
+    first_pos: dict[str, int] = {}
+    for key, tag in hits:
+        counts[key] = counts.get(key, 0) + 1
+        pos = text.find(tag)
+        first_pos[key] = min(first_pos.get(key, pos), pos)
+    # 命中数相同时，取文中先出现的那个类，避免「压力+考研」被判成目标
+    best = max(counts, key=lambda k: (counts[k], -first_pos[k]))
+    tags: list[str] = []
+    for key, tag in hits:
+        if key == best and tag not in tags:
+            tags.append(tag)
+    return {"category": best, "tags": tags[:6], "source": "rule"}
+
+
+def _model(text: str) -> dict:
+    system = (
+        "你是信息分类器。给定一段用户信息，从下面的大类里选一个，并打 2-5 个标签。\n"
+        + json.dumps(
+            [{"key": c["key"], "name": c["name"], "tags": c["tags"]} for c in taxonomy()],
+            ensure_ascii=False,
+        )
+        + '\n只输出 JSON：{"category":"大类key","tags":["标签"]}，不要解释。'
+    )
+    raw = llm.chat(system, text, temperature=0, max_tokens=500)
+    raw = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
+    data = json.loads(raw)
+    keys = {c["key"] for c in taxonomy()}
+    category = data.get("category")
+    if category not in keys:
+        raise ValueError("无效大类")
+    tags = [str(t) for t in data.get("tags", [])][:6]
+    return {"category": category, "tags": tags, "source": "model"}
+
+
+def classify(text: str) -> dict:
+    text = (text or "").strip()
+    result = _rule(text)
+    if not result and len(text) >= 8:
+        try:
+            result = _model(text)
+        except Exception:  # noqa: BLE001
+            result = None
+    if not result:
+        result = {"category": "subject", "tags": [], "source": "default"}
+    result["name"] = names().get(result["category"], result["category"])
+    return result

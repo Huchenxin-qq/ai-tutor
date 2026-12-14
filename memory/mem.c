@@ -250,6 +250,34 @@ static void print_all(Entry *head)
     putchar(']');
 }
 
+static int category_count(Entry *head, const char *category)
+{
+    int n = 0;
+    for (Entry *e = head; e; e = e->next) {
+        if (strcmp(e->type, category) == 0) {
+            n++;
+        }
+    }
+    return n;
+}
+
+static void print_category(Entry *head, const char *category)
+{
+    int first = 1;
+    putchar('[');
+    for (Entry *e = head; e; e = e->next) {
+        if (strcmp(e->type, category) != 0) {
+            continue;
+        }
+        if (!first) {
+            putchar(',');
+        }
+        print_entry(e);
+        first = 0;
+    }
+    putchar(']');
+}
+
 static TagBucket *lookup_tag(const char *tag)
 {
     TagBucket *b = buckets[hash_tag(tag)];
@@ -314,6 +342,20 @@ int main(int argc, char **argv)
             return 0;
         }
         print_matches(head, b);
+        putchar('\n');
+        return 0;
+    }
+    if (strcmp(cmd, "cat") == 0 && argc >= 4) {
+        const char *category = argv[3];
+        if (category_count(head, category) == 0) {
+#ifdef _WIN32
+            char *utf8 = acp_to_utf8(category);
+            if (utf8) {
+                category = utf8;
+            }
+#endif
+        }
+        print_category(head, category);
         putchar('\n');
         return 0;
     }
