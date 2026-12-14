@@ -350,20 +350,33 @@ def build():
         ["生成式 AI 办法：标识", "界面标注「模型生成 / 规则回退」", "导出内容未带显式水印"],
     ]
     table(s, 0.75, 1.95, 11.85, [3.0, 5.3, 3.9], rows, row_h=0.82, header_h=0.5, size=10.5)
-    text(s, 0.75, 6.15, 11.8, 0.6, "另：数据只存本地、不跨境；服务端不打印请求日志；用户 Key 只存浏览器 localStorage；\n心理角色明确转介学校心理中心或医生，不做诊断。",
+    text(s, 0.75, 6.15, 11.8, 0.75,
+         "可持续：简报压缩 + 并行 + 低推理强度降低单次 token；真实模型需付费 Key，仍有数字鸿沟。\n"
+         "风险防范：敏感默认不外发、可删可导出；心理问题转介，不做诊断；模型输出只作建议。",
          size=10.5, color=GRAY, spacing=1.3)
 
-    # 12 结尾
+    # 12 使用说明 / 结尾
     s = new_slide(prs, DARK)
-    text(s, 0.95, 1.2, 11, 0.4, "RUN IT", size=11, bold=True, color=RGBColor(0x8F, 0xAB, 0x9F))
-    text(s, 0.95, 1.65, 11, 0.8, "一个仓库，两条命令", size=34, bold=True, color=WHITE)
-    rect(s, 0.95, 2.55, 2.0, 0.045, fill=ACCENT)
-    text(s, 0.95, 2.95, 11, 0.4, "https://gitee.com/nuaa-huchenxin/ai-tutor", size=18, color=RGBColor(0xD8, 0xE7, 0xE0))
-    rect(s, 0.95, 3.65, 11.4, 1.35, fill=RGBColor(0x24, 0x3B, 0x33), radius=True)
-    text(s, 1.2, 3.82, 10.9, 0.4, "python server.py", size=14, color=WHITE, name="Consolas")
-    text(s, 1.2, 4.3, 10.9, 0.5, "$env:LLM_MOCK=\"1\"; python server.py    # 不花钱、断网可演示", size=12, color=RGBColor(0xC9, 0xDB, 0xD3), name="Consolas")
-    text(s, 0.95, 5.35, 11.2, 0.8, "AI 参与已如实说明：模型 deepseek-flash，用途见作品介绍 3.3；\n文档与 PPT 初稿由 AI 生成，两人审改并负责事实核对。",
-         size=12, color=RGBColor(0xB9, 0xCF, 0xC5), spacing=1.35)
+    text(s, 0.95, 0.95, 11, 0.35, "HOW TO USE", size=11, bold=True, color=RGBColor(0x8F, 0xAB, 0x9F))
+    text(s, 0.95, 1.38, 11, 0.65, "三步跑起来", size=32, bold=True, color=WHITE)
+    rect(s, 0.95, 2.1, 2.0, 0.045, fill=ACCENT)
+    steps = [
+        ("做问卷", "15 题，生成画像与阶段计划"),
+        ("提问 / 补充", "对话或 07 补充，更新记忆与画像"),
+        ("看计划变化", "版本号 + 原因；打卡可选"),
+    ]
+    for i, (title, desc) in enumerate(steps):
+        x = 0.95 + i * 3.9
+        rect(s, x, 2.3, 3.6, 1.15, fill=RGBColor(0x24, 0x3B, 0x33), radius=True)
+        text(s, x + 0.2, 2.42, 3.2, 0.25, f"0{i + 1}", size=10, bold=True, color=RGBColor(0xB0, 0x74, 0x3F))
+        text(s, x + 0.2, 2.66, 3.2, 0.3, title, size=14, bold=True, color=WHITE)
+        text(s, x + 0.2, 2.98, 3.25, 0.4, desc, size=10, color=RGBColor(0xB9, 0xCF, 0xC5))
+    rect(s, 0.95, 3.7, 11.4, 1.15, fill=RGBColor(0x24, 0x3B, 0x33), radius=True)
+    text(s, 1.2, 3.84, 10.9, 0.35, "python server.py", size=13.5, color=WHITE, name="Consolas")
+    text(s, 1.2, 4.24, 10.9, 0.4, '$env:LLM_MOCK=\"1\"; python server.py    # 不花钱、断网可演示', size=11.5, color=RGBColor(0xC9, 0xDB, 0xD3), name="Consolas")
+    text(s, 0.95, 5.05, 11.2, 0.4, "https://gitee.com/nuaa-huchenxin/ai-tutor", size=16, color=RGBColor(0xD8, 0xE7, 0xE0))
+    text(s, 0.95, 5.6, 11.2, 0.75, "AI 参与已如实说明：模型 deepseek-flash，用途见作品介绍 3.3；\n文档与 PPT 初稿由 AI 生成，两人审改并负责事实核对。",
+         size=11, color=RGBColor(0xB9, 0xCF, 0xC5), spacing=1.3)
     text(s, 0.95, 6.75, 11.2, 0.4, "作品名称-团队名称-学号姓名　·　2026-12", size=10, color=RGBColor(0x8F, 0xAB, 0x9F))
 
     prs.core_properties.title = "AI 个人学习导师 · 展示 PPT"
