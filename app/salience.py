@@ -30,10 +30,13 @@ def decide(text: str, tags: list[str], source: str = "qa") -> dict:
     if any(tag in CORE_TAGS for tag in tags):
         score += 0.25
         reasons.append("命中关键标签")
+    elif tags:
+        score += 0.1
+        reasons.append("有标签")
     if len(content) >= 30:
         score += 0.1
         reasons.append("信息量足够")
-    if len(content) <= 8:
+    if len(content) <= 6:
         score -= 0.2
         reasons.append("偏短")
     if not tags:

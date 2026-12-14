@@ -6,6 +6,8 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from queue import Queue
+from threading import Thread
 from urllib.parse import urlparse
 
 from app import brief as brief_mod
@@ -32,6 +34,99 @@ class Handler(SimpleHTTPRequestHandler):
         if not length:
             return {}
         return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def _sse(self, event, payload):
+        merged = {"type": event}
+        if isinstance(payload, dict):
+            merged.update(payload)
+        body = f"event: {event}\ndata: {json.dumps(merged, ensure_ascii=False)}\n\n".encode("utf-8")
+        self.wfile.write(body)
+        self.wfile.flush()
+
+    def _ask_stream(self, data):
+        q = (data.get("question") or "").strip()
+        if not q:
+            return self._json({"error": "问题不能为空"}, 400)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        try:
+            q_class = classify.classify(q, hotness.tag_counts())
+            q_sal = salience.decide(q, q_class["tags"], "qa")
+            if q_sal["tier"] == "skip":
+                self._sse(
+                    "done",
+                    {
+                        "roles": [],
+                        "classification": q_class,
+                        "salience": q_sal,
+                        "brief": None,
+                        "context": [],
+                        "answers": {},
+                        "summary": "这条信息过短或属于寒暄，没有下发给下级，也没有入库。",
+                        "entry": None,
+                        "usage": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0},
+                    },
+                )
+                return
+
+            self._sse("stage", {"text": "正在生成简报"})
+            p = profile.load_profile() or {}
+            ctx = router.context_for(q, bool(data.get("consent_sensitive")))
+            before = llm.usage_snapshot()
+            brief = brief_mod.build(q, p, ctx)
+            self._sse("brief", brief)
+
+            roles = brief["roles"] or router.route(q) or ["subject"]
+            box: Queue = Queue()
+
+            def work(role: str) -> None:
+                try:
+                    box.put(("role", role, router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx)))
+                except Exception as exc:  # noqa: BLE001
+                    box.put(("role_error", role, str(exc)))
+
+            threads = [Thread(target=work, args=(role,), daemon=True) for role in roles]
+            for thread in threads:
+                thread.start()
+
+            answers = {}
+            for _ in roles:
+                kind, role, payload = box.get()
+                if kind == "role":
+                    answers[role] = payload
+                    self._sse("role", {"role": role, "text": payload})
+                else:
+                    self._sse("role_error", {"role": role, "message": payload})
+
+            c = q_class
+            s = q_sal
+            entry = None
+            if s["tier"] != "skip":
+                entry = memory.add(
+                    "qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q, tier=s["tier"]
+                )
+            self._sse(
+                "done",
+                {
+                    "roles": roles,
+                    "classification": c,
+                    "salience": s,
+                    "context": ctx,
+                    "answers": answers,
+                    "summary": router.aggregate(answers) if answers else "",
+                    "entry": entry,
+                    "usage": llm.usage_delta(before),
+                },
+            )
+        except Exception as exc:  # noqa: BLE001
+            try:
+                self._sse("error", {"message": str(exc)})
+            except Exception:  # noqa: BLE001
+                pass
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -74,6 +169,8 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             data = self._read()
+            if path == "/api/ask_stream":
+                return self._ask_stream(data)
             if path == "/api/profile":
                 p = profile.build_profile(data.get("answers", {}))
                 profile.save_profile(p)

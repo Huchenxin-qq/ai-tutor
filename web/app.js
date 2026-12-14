@@ -467,15 +467,71 @@ $("#gen-plan").addEventListener("click", async () => {
   }
 });
 
+async function askStream(question, consent) {
+  const root = $("#chat-result");
+  const data = { roles: [], answers: {}, context: [], brief: null, classification: null };
+  root.innerHTML = '<p class="hint">连接中…</p>';
+  const res = await fetch("/api/ask_stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, consent_sensitive: consent }),
+  });
+  if (!res.ok || !res.body) throw new Error("流式接口不可用");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let index;
+    while ((index = buffer.indexOf("\n\n")) >= 0) {
+      const chunk = buffer.slice(0, index);
+      buffer = buffer.slice(index + 2);
+      const line = chunk.split("\n").find((l) => l.startsWith("data:"));
+      if (!line) continue;
+      let event;
+      try {
+        event = JSON.parse(line.slice(5).trim());
+      } catch {
+        continue;
+      }
+      if (event.type === "stage") {
+        root.innerHTML = `<p class="hint">${event.text}…</p>`;
+      } else if (event.type === "brief") {
+        data.brief = event;
+        renderChat(data);
+      } else if (event.type === "role") {
+        data.roles.push(event.role);
+        data.answers[event.role] = event.text;
+        renderChat(data);
+      } else if (event.type === "role_error") {
+        data.answers[event.role] = `（该角色失败：${event.message}）`;
+        data.roles.push(event.role);
+        renderChat(data);
+      } else if (event.type === "done") {
+        Object.assign(data, event);
+        renderChat(data);
+      } else if (event.type === "error") {
+        throw new Error(event.message);
+      }
+    }
+  }
+}
+
 $("#ask").addEventListener("click", async () => {
   const question = $("#question").value.trim();
   if (!question) return;
-  const root = $("#chat-result");
-  root.innerHTML = '<p class="hint">思考中…</p>';
+  const consent = $("#consent").checked;
   try {
-    renderChat(await api("/api/ask", { question, consent_sensitive: $("#consent").checked }));
+    await askStream(question, consent);
   } catch (err) {
-    root.innerHTML = `<p class="msg error">${err.message}</p>`;
+    try {
+      renderChat(await api("/api/ask", { question, consent_sensitive: consent }));
+    } catch (fallbackErr) {
+      $("#chat-result").innerHTML = `<p class="msg error">${fallbackErr.message}</p>`;
+    }
   }
 });
 
