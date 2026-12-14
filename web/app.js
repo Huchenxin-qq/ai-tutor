@@ -404,6 +404,30 @@ async function loadMemory() {
           badge.textContent = "次要";
           li.appendChild(badge);
         }
+        const actions = document.createElement("span");
+        actions.className = "row-actions";
+        const edit = document.createElement("button");
+        edit.className = "link";
+        edit.textContent = "编辑";
+        edit.addEventListener("click", async () => {
+          const input = prompt("标签，用逗号分隔", (entry.tags || []).join(","));
+          if (input === null) return;
+          await api("/api/privacy/update", {
+            id: entry.id,
+            tags: input.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+          });
+          loadMemory();
+        });
+        const remove = document.createElement("button");
+        remove.className = "link danger";
+        remove.textContent = "删除";
+        remove.addEventListener("click", async () => {
+          if (!confirm(`删除 #${entry.id}？`)) return;
+          await api("/api/privacy/delete", { id: entry.id });
+          loadMemory();
+        });
+        actions.append(edit, remove);
+        li.appendChild(actions);
         list.appendChild(li);
       }
       section.appendChild(list);
@@ -449,11 +473,20 @@ $("#ask").addEventListener("click", async () => {
   const root = $("#chat-result");
   root.innerHTML = '<p class="hint">思考中…</p>';
   try {
-    renderChat(await api("/api/ask", { question }));
+    renderChat(await api("/api/ask", { question, consent_sensitive: $("#consent").checked }));
   } catch (err) {
     root.innerHTML = `<p class="msg error">${err.message}</p>`;
   }
 });
+
+$("#clear-profile").addEventListener("click", async () => {
+  if (!confirm("删除画像？删除后可以重新做问卷，记忆条目不受影响。")) return;
+  await fetch("/api/profile", { method: "DELETE" });
+  state.profile = null;
+  renderProfile();
+});
+
+$("#refresh-memory").addEventListener("click", loadMemory);
 
 $("#check").addEventListener("click", async () => {
   const button = $("#check");

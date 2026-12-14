@@ -51,3 +51,8 @@ def load_profile() -> dict | None:
         return None
     with open(PROFILE, encoding="utf-8") as fh:
         return json.load(fh)
+
+
+def clear_profile() -> None:
+    if os.path.exists(PROFILE):
+        os.remove(PROFILE)

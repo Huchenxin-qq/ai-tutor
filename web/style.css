@@ -246,6 +246,39 @@ button.primary {
 button.primary:hover { opacity: 0.9; }
 button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 
+.ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 9px 14px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+}
+.ghost:hover { border-color: var(--accent); }
+
+.button-link {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 9px 14px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13.5px;
+}
+.button-link:hover { border-color: var(--accent); }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 14px;
+}
+.check input { width: auto; margin: 0; }
+
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -412,6 +445,20 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .slices li:last-child { border-bottom: none; }
 .slices .idx { font-family: var(--mono); color: var(--accent); }
+.slices li > span:nth-child(2) { flex: 1; }
+
+.row-actions { margin-left: auto; display: flex; gap: 10px; }
+.row-actions .link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 0;
+}
+.row-actions .link:hover { color: var(--text); }
+.row-actions .link.danger:hover { color: var(--danger); }
 
 @media (max-width: 640px) {
   .topbar-inner { padding: 14px 16px; gap: 10px; }

@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 import subprocess
-from datetime import date
+from datetime import date, datetime
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(BASE, "data")
@@ -130,3 +130,44 @@ def add(source: str, type_: str, tags: list[str], sensitivity: str, text: str, t
             f'{",".join(entry["tags"])}|{entry["sensitivity"]}|{entry["tier"]}|{entry["text"]}\n'
         )
     return entry
+
+
+def _write_all(entries: list[dict]) -> None:
+    tmp = LIVE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        for e in entries:
+            fh.write(
+                f'{e["id"]}|{e["date"]}|{e["source"]}|{e["type"]}|'
+                f'{",".join(e["tags"])}|{e["sensitivity"]}|{e["tier"]}|{e["text"]}\n'
+            )
+    os.replace(tmp, LIVE)
+
+
+def update(entry_id: int, fields: dict) -> dict | None:
+    entries = _py_all()
+    for entry in entries:
+        if entry["id"] != entry_id:
+            continue
+        for key in ("tags", "text", "sensitivity", "tier", "type"):
+            if key in fields and fields[key] is not None:
+                entry[key] = fields[key]
+        if isinstance(entry["tags"], str):
+            entry["tags"] = [t.strip() for t in entry["tags"].split(",") if t.strip()]
+        entry["text"] = str(entry["text"]).replace("|", "／").replace("\n", " ")
+        _write_all(entries)
+        return entry
+    return None
+
+
+def delete(entry_id: int) -> bool:
+    entries = [e for e in _py_all() if e["id"] != entry_id]
+    _write_all(entries)
+    return True
+
+
+def export_all() -> dict:
+    return {
+        "version": 1,
+        "exported": datetime.now().isoformat(timespec="seconds"),
+        "entries": _py_all(),
+    }

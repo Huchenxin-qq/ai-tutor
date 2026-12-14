@@ -35,6 +35,17 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/api/privacy/entries":
+            return self._json({"entries": memory.all_entries()})
+        if path == "/api/privacy/export":
+            body = json.dumps(memory.export_all(), ensure_ascii=False, indent=2).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="experiences-export.json"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return None
         if path == "/api/memory":
             return self._json(
                 {
@@ -155,12 +166,26 @@ class Handler(SimpleHTTPRequestHandler):
                     except Exception as exc:  # noqa: BLE001
                         result["plan_error"] = str(exc)
                 return self._json(result)
+            if path == "/api/privacy/update":
+                entry = memory.update(int(data.get("id") or 0), data)
+                if not entry:
+                    return self._json({"error": "条目不存在"}, 404)
+                return self._json({"entry": entry})
+            if path == "/api/privacy/delete":
+                memory.delete(int(data.get("id") or 0))
+                return self._json({"deleted": True})
             return self._json({"error": "not found"}, 404)
         except Exception as exc:  # noqa: BLE001
             return self._json({"error": str(exc)}, 500)
 
     def log_message(self, fmt, *args):
         pass
+
+    def do_DELETE(self):
+        if urlparse(self.path).path == "/api/profile":
+            profile.clear_profile()
+            return self._json({"cleared": True})
+        return self._json({"error": "not found"}, 404)
 
 
 def main() -> None:
