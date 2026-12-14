@@ -33,7 +33,8 @@ def decide(text: str, tags: list[str], source: str = "qa") -> dict:
     elif tags:
         score += 0.1
         reasons.append("有标签")
-    if len(content) >= 30:
+    # 12 字以上已算一条完整的问题；分类失败时不能因此被当成寒暄丢掉
+    if len(content) >= 12:
         score += 0.1
         reasons.append("信息量足够")
     if len(content) <= 6:

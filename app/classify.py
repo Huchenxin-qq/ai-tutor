@@ -33,13 +33,19 @@ def _tag_home() -> dict[str, str]:
     return {tag: c["key"] for c in taxonomy() for tag in c["tags"]}
 
 
+def _compact(text: str) -> str:
+    """去掉空白，避免「C 语言」这类写法漏掉词表命中。"""
+    return re.sub(r"\s+", "", text or "")
+
+
 def _rule(text: str, recent: dict[str, int] | None = None) -> dict | None:
     recent = recent or {}
     home = _tag_home()
+    probe = _compact(text)
     hits: list[tuple[str, str]] = []
     for category in taxonomy():
         for tag in category["tags"]:
-            if tag in text:
+            if tag in probe:
                 hits.append((category["key"], tag))
     if not hits:
         return None
@@ -48,7 +54,7 @@ def _rule(text: str, recent: dict[str, int] | None = None) -> dict | None:
     hot_cat: dict[str, int] = {}
     for key, tag in hits:
         counts[key] = counts.get(key, 0) + 1 + 0.5 * recent.get(tag, 0)
-        pos = text.find(tag)
+        pos = probe.find(tag)
         first_pos[key] = min(first_pos.get(key, pos), pos)
     for tag, count in recent.items():
         key = home.get(tag)

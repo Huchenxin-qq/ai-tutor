@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import date
 
 from . import hotness, llm, memory
@@ -19,18 +20,31 @@ KEYWORDS = {
 }
 
 
+def _normalize(text: str) -> str:
+    """去掉空白，让「C 语言」和「C语言」按同一个词匹配。"""
+    return re.sub(r"\s+", "", text or "")
+
+
 def route(question: str) -> list[str]:
-    hits = [role for role, words in KEYWORDS.items() if any(w in question for w in words)]
+    probe = _normalize(question)
+    hits = [role for role, words in KEYWORDS.items() if any(w in probe for w in words)]
     return sorted(hits, key=lambda r: ROLE_ORDER[r])
 
 
 def tags_for(question: str, roles: list[str]) -> list[str]:
-    tags = sorted({w for words in KEYWORDS.values() for w in words if w in question})
+    probe = _normalize(question)
+    tags = sorted({w for words in KEYWORDS.values() for w in words if w in probe})
     return tags or roles
 
 
-def context_for(question: str, consent_sensitive: bool = False) -> list[dict]:
-    wanted = {w for words in KEYWORDS.values() for w in words if w in question}
+def context_for(
+    question: str, consent_sensitive: bool = False, extra_tags: list[str] | None = None
+) -> list[dict]:
+    """检索可用经历。extra_tags 传分类标签，避免规则词表漏掉同义说法。"""
+    probe = _normalize(question)
+    wanted = {w for words in KEYWORDS.values() for w in words if w in probe}
+    if extra_tags:
+        wanted |= {t for t in extra_tags if t}
     recent = hotness.tag_counts()
     today = date.today()
 

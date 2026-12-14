@@ -105,7 +105,7 @@ class Handler(SimpleHTTPRequestHandler):
 
             self._sse("stage", {"text": "正在生成简报"})
             p = profile.load_profile() or {}
-            ctx = router.context_for(q, bool(data.get("consent_sensitive")))
+            ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"])
             before = llm.usage_snapshot()
             brief = brief_mod.build(q, p, ctx, api_key=key)
             self._sse("brief", brief)
@@ -245,7 +245,7 @@ class Handler(SimpleHTTPRequestHandler):
                         }
                     )
                 p = profile.load_profile() or {}
-                ctx = router.context_for(q)
+                ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"])
                 before = llm.usage_snapshot()
                 brief = brief_mod.build(q, p, ctx, api_key=key)
                 roles = brief["roles"] or router.route(q) or ["subject"]
