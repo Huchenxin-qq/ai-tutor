@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+import gzip
 import hashlib
 import json
+import mimetypes
 import os
 import time
 from collections import OrderedDict, deque
@@ -309,7 +311,35 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception:  # noqa: BLE001
                 pass
 
+    def _send_static_gzip(self) -> bool:
+        """静态文本资源（html/js/css）在客户端支持时 gzip 压缩后再发。"""
+        if "gzip" not in (self.headers.get("Accept-Encoding") or ""):
+            return False
+        rel = urlparse(self.path).path.lstrip("/") or "index.html"
+        if not rel.endswith((".html", ".js", ".css", ".svg")):
+            return False
+        full = os.path.normpath(os.path.join(WEB, rel))
+        if not full.startswith(os.path.normpath(WEB) + os.sep) or not os.path.isfile(full):
+            return False
+        with open(full, "rb") as fh:
+            data = fh.read()
+        ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype == "application/javascript":
+            ctype += "; charset=utf-8"
+        body = gzip.compress(data, compresslevel=6)
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
+        return True
+
     def do_GET(self):
+        if not self.path.startswith("/api/") and self._send_static_gzip():
+            return None
         path = urlparse(self.path).path
         if path.startswith("/api/") and not self._allow():
             return None

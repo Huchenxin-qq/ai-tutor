@@ -572,3 +572,24 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .voice-btn.listening { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-weak); }
 .voice-btn.voice-warn { border-color: var(--danger); }
 .tutor-card .tutor-persona-select { margin: 2px 0 6px; padding: 6px 8px; font-size: 12px; }
+
+/* ---------- toast / 确认框 / 更多菜单 ---------- */
+.toast-wrap { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 999; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.toast { background: #1f3b32; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; opacity: 0; transform: translateY(8px); transition: all .25s ease; max-width: 80vw; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.error { background: #8a3b2e; }
+.confirm-overlay { position: fixed; inset: 0; background: rgba(20, 30, 26, .35); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.confirm-box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; max-width: 420px; width: 100%; box-shadow: 0 12px 36px rgba(0,0,0,.18); white-space: normal; }
+.confirm-box p { margin: 0 0 14px; font-size: 14px; line-height: 1.6; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.steps .more-btn { display: none; }
+.more-menu { position: absolute; right: 16px; top: calc(100% + 4px); z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.08); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.more-menu[hidden] { display: none; }
+.more-menu button { border-bottom: none; padding: 9px 14px; min-width: 126px; margin: 0; gap: 8px; border-radius: 6px; }
+.more-menu button:hover { background: var(--accent-weak); }
+@media (max-width: 640px) {
+  .steps { position: relative; gap: 8px; padding: 0 12px; }
+  .steps button { font-size: 12.5px; gap: 4px; }
+  .steps button[data-tab="note"], .steps button[data-tab="tutors"] { display: none; }
+  .steps .more-btn { display: inline-flex; }
+}

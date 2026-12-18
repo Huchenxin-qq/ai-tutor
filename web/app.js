@@ -10,6 +10,47 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[c]));
 
+function toast(message, kind = "info") {
+  const wrap = document.getElementById("toast-wrap");
+  if (!wrap) return;
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = message;
+  wrap.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 300); }, 3200);
+}
+
+function askConfirm(message) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "confirm-overlay";
+    const box = document.createElement("div");
+    box.className = "confirm-box";
+    const p = document.createElement("p");
+    p.textContent = message;
+    const row = document.createElement("div");
+    row.className = "confirm-actions";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "ghost";
+    cancel.textContent = "取消";
+    const ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "primary";
+    ok.textContent = "确定";
+    const close = (value) => { overlay.remove(); resolve(value); };
+    cancel.addEventListener("click", () => close(false));
+    ok.addEventListener("click", () => close(true));
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(false); });
+    row.append(cancel, ok);
+    box.append(p, row);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    ok.focus();
+  });
+}
+
 const LABELS = {
   goals: "目标", constraints: "硬约束", subjects: "科目", notes: "补充",
   level: "当前水平", basics: "已掌握", weekly_hours: "每周时间",
@@ -486,13 +527,24 @@ function switchTab(name) {
   history.replaceState(null, "", "#" + name);
 }
 
-document.querySelectorAll(".steps button").forEach((btn) => {
+document.querySelectorAll(".steps button[data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     switchTab(btn.dataset.tab);
     if (btn.dataset.tab === "memory") loadMemory();
     if (btn.dataset.tab === "tutors") loadTutors();
   });
 });
+
+const moreTabs = $("#more-tabs");
+const moreMenu = $("#more-menu");
+if (moreTabs && moreMenu) {
+  moreTabs.addEventListener("click", (e) => {
+    e.stopPropagation();
+    moreMenu.hidden = !moreMenu.hidden;
+  });
+  moreMenu.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => { moreMenu.hidden = true; }));
+  document.addEventListener("click", () => { if (!moreMenu.hidden) moreMenu.hidden = true; });
+}
 
 async function loadMemory() {
   const box = $("#memory-box");
@@ -587,7 +639,7 @@ async function loadMemory() {
         remove.className = "link danger";
         remove.textContent = "删除";
         remove.addEventListener("click", async () => {
-          if (!confirm(`删除 #${entry.id}？`)) return;
+          if (!(await askConfirm(`删除 #${entry.id}？`))) return;
           await api("/api/privacy/delete", { id: entry.id });
           loadMemory();
         });
@@ -723,7 +775,7 @@ $("#ask").addEventListener("click", async () => {
 });
 
 $("#clear-profile").addEventListener("click", async () => {
-  if (!confirm("删除画像？删除后可以重新做问卷，记忆条目不受影响。")) return;
+  if (!(await askConfirm("删除画像？删除后可以重新做问卷，记忆条目不受影响。"))) return;
   await fetch("/api/profile", { method: "DELETE" });
   state.profile = null;
   renderProfile();
@@ -911,12 +963,12 @@ function renderTutors() {
     if ($("#tutor-question")) $("#tutor-question").focus();
   }));
   box.querySelectorAll(".tutor-del").forEach((btn) => btn.addEventListener("click", async () => {
-    if (!confirm("删除这个导师和它的关键词记忆？")) return;
+    if (!(await askConfirm("删除这个导师和它的关键词记忆？"))) return;
     try {
       await api("/api/tutors/delete", { id: btn.dataset.id });
       if (state.activeTutor === btn.dataset.id) state.activeTutor = null;
       loadTutors();
-    } catch (err) { alert(err.message); }
+    } catch (err) { toast(err.message, "error"); }
   }));
   box.querySelectorAll(".tutor-persona-select").forEach((selEl) => selEl.addEventListener("change", async () => {
     try {
@@ -925,7 +977,7 @@ function renderTutors() {
       renderTutors();
       const msg = $("#tutor-ask-msg");
       if (msg) { msg.className = "msg"; msg.textContent = `「${data.tutor.name}」的性格已改为：${data.tutor.persona_name}`; }
-    } catch (err) { alert(err.message); loadTutors(); }
+    } catch (err) { toast(err.message, "error"); loadTutors(); }
   }));
 }
 
