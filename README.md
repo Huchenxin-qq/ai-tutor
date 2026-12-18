@@ -1,10 +1,18 @@
 # AI 个人学习导师
 
-《计算与智能导论》团队作品（两人）。仓库：https://gitee.com/nuaa-huchenxin/ai-tutor
+《计算与智能导论》团队作品（两人）。仓库（Gitee，官方提交）：https://gitee.com/nuaa-huchenxin/ai-tutor
 
 冷启动问卷 → 结构化画像 → 阶段计划 → 主导师简报派活 → 多角色并行回答 → 回写记忆；
 「补充」页录入一段话即可更新画像与记忆、触发计划重排；「导师」页可以自定义导师
 （绑定 skill、选性格、只记关键词与方法）。
+
+## 界面预览
+
+| 对话：简报 → 多角色 → 仲裁 | 掌握度雷达图 | 自定义导师 |
+|---|---|---|
+| ![对话](docs/assets/chat.png) | ![雷达图](docs/assets/radar.png) | ![导师](docs/assets/tutors.png) |
+
+截图来自 `LLM_MOCK=1` 的演示数据，不包含真实个人信息；更多截图在 `docs/assets/`。
 
 ## 快速开始
 
@@ -17,6 +25,7 @@ python main.py demo       # 命令行版
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记忆模块（可选）
 ```
 
+环境：Python 3.12，**只用标准库**，无需 `pip install`；没有 Key 时自动走 mock，也可以断网演示。
 有 Key 时在 `.env` 填 `LLM_BASE_URL / LLM_MODEL / LLM_API_KEY`（不进仓库）；也可在
 「对话」页填自己的 Key（只存本机浏览器）。不填 Key 自动走 mock。
 
@@ -54,5 +63,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 - 官方要求逐条核对：`docs/作业要求核对.md`；版权与第三方自查：`docs/版权与第三方核对.md`
 - 交接与分工：`docs/项目进度与交接.md`、`docs/任务分配总表.md`
 - AI 参与说明：`docs/作品介绍.md` §3.3
+- 文档索引：`docs/README.md`；GitHub 上传核对：`docs/GitHub上传核对.md`
+
+## 测试与质量
+
+- 42 个单元测试：`python -m unittest`（覆盖画像、记忆契约、检索、缓存、流式解析、导师、skill 抓取等）；
+- 接口回归：`scripts/check_api.py`（mock，覆盖检索、sensitive 同意、SSE、补充合并调用、回答缓存）；
+- 界面冒烟：`scripts/ui_smoke.js`（Edge 无头跑 10 项主流程，含手机端导航）；
+- GitHub Actions：`.github/workflows/tests.yml` 每次 push 自动跑单元测试（mock，不调用模型、不花钱）。
+
+## 许可与第三方
+
+- 代码、提示词、文档、图表为本作品原创；AI 参与情况见 `docs/作品介绍.md` §3.3。
+- 复用了两个 MIT 许可的提示词结构：`study-coach`、`bloom-tutor`。原件与 `LICENSE` 在 `.thirdparty/`，来源与改造点见 `THIRD_PARTY.md`。
+- 仓库根目录暂未声明 `LICENSE`（默认保留所有权利）；第三方许可不受影响。是否加 MIT 许可由团队决定。
+- 模型：DeepSeek API；调用需自备 key，key 不入库。
 
 > 文档与 PPT 初稿由 AI 生成，两人审改；实测数据只在 `docs/作品介绍.md` §4.3 给出。
