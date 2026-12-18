@@ -152,8 +152,29 @@ def _xlsx_text(data: bytes) -> str:
     return "\n".join(out)
 
 
+def _pdf_text_optional(data: bytes) -> str | None:
+    """本地 PDF 取文（可选依赖 pypdf，纯 Python）。没装或解析失败返回 None。"""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return None
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        pages = []
+        for idx, page in enumerate(reader.pages, 1):
+            try:
+                text = page.extract_text() or ""
+            except Exception:  # noqa: BLE001 - 个别页解析失败不影响其它页
+                text = ""
+            if text.strip():
+                pages.append(f"—— 第 {idx} 页 ——\n{text.strip()}")
+        return "\n\n".join(pages) if pages else ""
+    except Exception:  # noqa: BLE001 - 损坏/加密 PDF 交给上层处理
+        return None
+
+
 def local_extract(name: str, data: bytes) -> str | None:
-    """本地可解析的文档（不需要 API）：txt/md/csv/json/代码、docx、pptx、xlsx。不支持返回 None。"""
+    """本地可解析的文档（不需要 API）：txt/md/csv/json/代码、docx、pptx、xlsx；装了 pypdf 时也支持 PDF。"""
     ext = _ext(name)
     try:
         if ext in TEXT_EXTS:
@@ -164,6 +185,8 @@ def local_extract(name: str, data: bytes) -> str | None:
             return _pptx_text(data)
         if ext == ".xlsx":
             return _xlsx_text(data)
+        if ext == ".pdf":
+            return _pdf_text_optional(data)
     except (zipfile.BadZipFile, KeyError, ET.ParseError):
         raise ValueError(f"「{name}」解析失败：文件损坏或不是标准的 {ext} 文件")
     return None
@@ -286,6 +309,9 @@ def extract_for_note(name: str, b64: str, api_key: str | None = None, mock: bool
     if ext in IMAGE_EXTS or ext == ".pdf":
         if mock:
             text, method = f"（mock）这是《{name}》的示例识别文字。", "mock"
+        elif ext == ".pdf" and (local := local_extract(name, data)) and len(local.strip()) >= 20:
+            # 装了 pypdf 时优先本地取文：免费、且不依赖 DeepSeek
+            text, method = local, "local"
         elif is_deepseek() and (api_key or llm._server_key()):  # noqa: SLF001
             text = ocr_text(name, data, api_key)["text"]
             method = "ocr"
@@ -373,7 +399,7 @@ def prepare(images: list | None, files: list | None, api_key: str | None = None,
         if local is None:
             raise ValueError(
                 "当前 API 不是 DeepSeek 官方接口：文档只能本地解析 txt / md / docx / pptx / xlsx；"
-                "PDF 或图片请换用 DeepSeek 官方 API，或先转成 Word/txt"
+                "PDF 可安装可选依赖 pypdf 后在本地取文（pip install pypdf），或换用 DeepSeek 官方 API，或先转成 Word/txt"
             )
         clipped, _ = _clip(local)
         extras.append(f"【文档：{name}】\n{clipped}")

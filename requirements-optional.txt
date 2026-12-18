@@ -1,0 +1,4 @@
+# 可选依赖：安装后可在本地解析 PDF 文字（不依赖 DeepSeek、不花 OCR 费用）
+# 安装：python -m pip install -r requirements-optional.txt
+# 核心功能只用 Python 标准库；不装也能跑（PDF 走 DeepSeek OCR 或提示转格式）。
+pypdf>=5

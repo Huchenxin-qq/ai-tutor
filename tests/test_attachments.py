@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import base64
+import glob
 import io
+import os
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -112,6 +114,20 @@ class AttachmentsTest(TempData):
         self.assertEqual(out["method"], "ocr")
         self.assertIn("OCR 的正文", out["text"])
         ocr.assert_called_once()
+
+    def test_local_pdf_extract_optional(self):
+        try:
+            import pypdf  # noqa: F401
+        except ImportError:
+            self.skipTest("pypdf not installed")
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        files = glob.glob(os.path.join(base, "docs", "AI个人学习导师-*.pdf"))
+        self.assertTrue(files, "找不到作品介绍 PDF")
+        with open(files[0], "rb") as fh:
+            data = fh.read()
+        text = attachments.local_extract("作品介绍.pdf", data)
+        self.assertIsNotNone(text)
+        self.assertIn("AI 个人学习导师", text)
 
     def test_prepare_mock_with_image_and_file(self):
         res = attachments.prepare(
