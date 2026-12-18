@@ -185,9 +185,28 @@ def build():
     text(s, 0.95, 6.35, 11, 0.4, "2026 年 12 月", size=12, color=RGBColor(0xB9, 0xCF, 0xC5))
     text(s, 11.2, 6.75, 1.5, 0.4, "01", size=10, color=RGBColor(0x8F, 0xAB, 0x9F), align=PP_ALIGN.RIGHT)
 
-    # 2 痛点
+    # 2 目录
     s = new_slide(prs)
-    header(s, 2, "Why", "通用模型不缺能力，缺的是「画像 · 记忆 · 反馈」",
+    header(s, 2, "Agenda", "目录：这份作品讲了什么", "从为什么做，到怎么用，一共 6 个部分。")
+    agenda = [
+        ("01", "为什么做", "画像、记忆、反馈三层都缺"),
+        ("02", "怎么做", "四层架构 + 三个关键设计"),
+        ("03", "看得见", "界面、雷达图、学习路径时间线"),
+        ("04", "自定义导师", "skill × 性格 × 关键词记忆"),
+        ("05", "效果", "实测数据与局限"),
+        ("06", "伦理与使用", "法规、风险、三步跑起来"),
+    ]
+    for i, (num, title, desc) in enumerate(agenda):
+        x = 0.75 + (i % 3) * 4.0
+        y = 2.15 + (i // 3) * 2.3
+        rect(s, x, y, 3.7, 1.95, fill=WHITE, line=LIGHT, radius=True)
+        text(s, x + 0.25, y + 0.18, 3.2, 0.3, num, size=12, bold=True, color=ACCENT)
+        text(s, x + 0.25, y + 0.5, 3.2, 0.4, title, size=18, bold=True, color=DARK)
+        text(s, x + 0.25, y + 1.02, 3.2, 0.65, desc, size=10.5, color=GRAY)
+
+    # 3 痛点
+    s = new_slide(prs)
+    header(s, 3, "Why", "通用模型不缺能力，缺的是「画像 · 记忆 · 反馈」",
            "同样一句「我该怎么学」，对所有人都给一样的答案，第二天也不再记得你。")
     rows = [
         ["", "通用聊天模型", "现成学习提示词", "本作品补的"],
@@ -202,7 +221,7 @@ def build():
 
     # 3 两个闭环
     s = new_slide(prs)
-    header(s, 3, "Idea", "把一次问答，做成两个闭环", "内循环让建议延续，外循环让画像与计划随信息更新。")
+    header(s, 4, "Idea", "把一次问答，做成两个闭环", "内循环让建议延续，外循环让画像与计划随信息更新。")
     text(s, 0.75, 1.95, 3, 0.3, "内循环 · 一次提问", size=12, bold=True, color=GREEN)
     steps = ["提问", "检索", "切片", "简报", "派活", "并行", "仲裁", "回写"]
     x = 0.75
@@ -231,7 +250,7 @@ def build():
 
     # 4 架构
     s = new_slide(prs)
-    header(s, 4, "Architecture", "四层架构：界面、服务、能力、数据", "只用 Python 标准库与原生 JS；外部只依赖一个模型 API。")
+    header(s, 5, "Architecture", "四层架构：界面、服务、能力、数据", "只用 Python 标准库与原生 JS；外部只依赖一个模型 API。")
     bands = [
         ("① 界面层", "web/", ["问卷", "画像", "计划", "对话", "打卡", "记忆"]),
         ("② 服务层", "server.py", ["/api/state", "/api/profile", "/api/plan", "/api/ask_stream", "/api/checkin", "/api/privacy"]),
@@ -252,7 +271,7 @@ def build():
 
     # 5 简报与派活
     s = new_slide(prs)
-    header(s, 5, "Design 01", "主导师只发简报，下级只拿任务卡", "把「完整画像 + 原文」换成「三行简报 + 一张任务卡」，省 token 也让角色各司其职。")
+    header(s, 6, "Design 01", "主导师只发简报，下级只拿任务卡", "把「完整画像 + 原文」换成「三行简报 + 一张任务卡」，省 token 也让角色各司其职。")
     card(s, 0.75, 1.95, 3.55, 1.65, "① 压缩", "画像压成三行；经历截断到 120 字；\n下级拿不到完整画像与未切片原文。")
     card(s, 0.75, 3.78, 3.55, 1.65, "② 派活", "模型输出【简报】【派给】【任务卡】；\n解析失败自动回退规则版，主链路不断。")
     card(s, 0.75, 5.61, 3.55, 1.2, "③ 仲裁", "学科事实 > 规划建议 > 心理安抚；\n冲突时以上位为准，不原样堆叠。")
@@ -270,7 +289,7 @@ def build():
 
     # 6 记忆
     s = new_slide(prs)
-    header(s, 6, "Design 02", "记忆不是「多存点」，而是分层、可解释、可删除", "字段契约冻结；写入时分级；检索时按热度与层级加权。")
+    header(s, 7, "Design 02", "记忆不是「多存点」，而是分层、可解释、可删除", "字段契约冻结；写入时分级；检索时按热度与层级加权。")
     rect(s, 0.75, 1.95, 5.4, 1.05, fill=RGBColor(0x24, 0x3B, 0x33), radius=True)
     text(s, 0.95, 2.1, 5.0, 0.3, "id|date|source|type|tags|sensitivity|tier|text", size=10.5, color=RGBColor(0xE8, 0xF2, 0xED), name="Consolas")
     text(s, 0.95, 2.45, 5.0, 0.4, "每一行一条；正文放最后且不得含 |；改字段 = 改契约", size=9, color=RGBColor(0xC9, 0xDB, 0xD3))
@@ -291,7 +310,7 @@ def build():
 
     # 7 重排
     s = new_slide(prs)
-    header(s, 7, "Design 03", "重排不是换个说法：指出上一版漏了什么", "真实记录：2026-12-13，同一晚第 2 版 → 第 3 版。")
+    header(s, 8, "Design 03", "重排不是换个说法：指出上一版漏了什么", "真实记录：2026-12-13，同一晚第 2 版 → 第 3 版。")
     rect(s, 0.75, 1.95, 5.55, 3.55, fill=WHITE, line=LIGHT, radius=True)
     text(s, 1.0, 2.1, 5.0, 0.3, "第 2 版", size=12, bold=True, color=GRAY)
     text(s, 1.0, 2.5, 5.05, 2.8, "只看到当天两条打卡：\n45 分钟（半懂）+ 50 分钟（半懂）\n\n把卡点归因为「约分不熟」，\n并据此调整第 2 周题量。",
@@ -306,7 +325,7 @@ def build():
 
     # 8 界面 1
     s = new_slide(prs, WHITE)
-    header(s, 8, "Screens 01", "界面：问卷与对话", "15 题、3 条跳题规则；简报先上屏，三个角色逐个出现。")
+    header(s, 9, "Screens 01", "界面：问卷与对话", "15 题、3 条跳题规则；简报先上屏，三个角色逐个出现。")
     image_fit(s, ASSETS / "quiz.png", 0.55, 1.9, 5.85, 4.5)
     image_fit(s, ASSETS / "chat.png", 6.65, 1.9, 6.1, 4.5)
     text(s, 0.75, 6.55, 11.8, 0.35, "截图在 LLM_MOCK=1 下采集，用于固定演示流程；图内角色回答为 mock 文案，不代表真实模型效果。",
@@ -314,7 +333,7 @@ def build():
 
     # 9 界面 2
     s = new_slide(prs, WHITE)
-    header(s, 9, "Screens 02", "界面：计划、补充、记忆", "补充一段话就更新画像与记忆；计划有版本与原因；记忆可改标签、删除、导出。")
+    header(s, 10, "Screens 02", "界面：计划、补充、记忆", "补充一段话就更新画像与记忆；计划有版本与原因；记忆可改标签、删除、导出。")
     image_fit(s, ASSETS / "plan.png", 0.35, 1.9, 4.2, 4.5)
     image_fit(s, ASSETS / "note.png", 4.6, 1.9, 4.2, 4.5)
     image_fit(s, ASSETS / "memory.png", 8.85, 1.9, 4.2, 4.5)
@@ -323,7 +342,7 @@ def build():
 
     # 10 可视化
     s = new_slide(prs, WHITE)
-    header(s, 10, "Visuals", "可视化：掌握度雷达 + 学习路径时间线",
+    header(s, 11, "Visuals", "可视化：掌握度雷达 + 学习路径时间线",
            "雷达图四科 0–100 随打卡自动重绘；时间线按计划起点分 4 阶段，状态与打卡一致。")
     image_fit(s, ASSETS / "radar.png", 0.55, 1.9, 5.85, 4.5)
     image_fit(s, ASSETS / "timeline.png", 6.65, 1.9, 6.1, 4.5)
@@ -333,7 +352,7 @@ def build():
 
     # 11 自定义导师
     s = new_slide(prs)
-    header(s, 11, "Tutor Lab", "自定义导师：skill × 性格 × 关键词记忆",
+    header(s, 12, "Tutor Lab", "自定义导师：skill × 性格 × 关键词记忆",
            "主导师按领域派活；下级导师只记关键词与方法，不存原文。")
     image_fit(s, ASSETS / "tutors.png", 0.45, 1.9, 5.2, 4.6)
     items = [
@@ -356,7 +375,7 @@ def build():
 
     # 12 效果
     s = new_slide(prs)
-    header(s, 12, "Results", "效果：能跑通，也有可量化的改进", "以下为 2026-12-13 开发机单次测量，不是严格基准。")
+    header(s, 13, "Results", "效果：能跑通，也有可量化的改进", "以下为 2026-12-13 开发机单次测量，不是严格基准。")
     data = [("−63%", "多角色问答耗时", "90 s → 33 s"), ("−36%", "一次问答 tokens", "15369 → 9871"), ("−50%", "三线程并行墙钟", "约 60 s → 30 s")]
     for i, (num, label, detail) in enumerate(data):
         rect(s, 0.75 + i * 4.0, 1.95, 3.7, 1.85, fill=WHITE, line=LIGHT, radius=True)
@@ -376,7 +395,7 @@ def build():
 
     # 13 伦理
     s = new_slide(prs)
-    header(s, 13, "Ethics", "把「默认不外发」写进设计，而不是写在文档里", "对照现行法规核对，不宣称「已合规」。")
+    header(s, 14, "Ethics", "把「默认不外发」写进设计，而不是写在文档里", "对照现行法规核对，不宣称「已合规」。")
     rows = [
         ["法规要求", "本作品做法", "仍不足"],
         ["个保法：同意、最小必要", "15 题；敏感条目当次单独同意；可删可导出", "同意文案未经法务审阅"],
@@ -390,7 +409,20 @@ def build():
          "风险防范：敏感默认不外发、可删可导出；心理问题转介，不做诊断；模型输出只作建议。",
          size=10.5, color=GRAY, spacing=1.3)
 
-    # 12 使用说明 / 结尾
+    # 15 参考来源
+    s = new_slide(prs)
+    header(s, 15, "Sources", "参考来源与引用", "只列真正用到的来源。")
+    rows = [
+        ["类别", "来源"],
+        ["法规", "《个人信息保护法》《未成年人保护法》《生成式人工智能服务管理暂行办法》《互联网信息服务深度合成管理规定》《人工智能生成合成内容标识办法》—— 中国政府网 / 全国人大网 / 国家网信办官方发布"],
+        ["第三方提示词", "study-coach（MIT，Daniel-Sun-9527）· bloom-tutor（MIT，Li-Evan/Bloom）—— 许可与改造见 .thirdparty/ 与 THIRD_PARTY.md"],
+        ["模型接口", "DeepSeek API 文档：上下文硬盘缓存（prompt_cache_hit_tokens）—— api-docs.deepseek.com"],
+        ["数据", "演示数据为构造的脱敏数据；实测数据为 2026-12-13 开发机单次测量"],
+    ]
+    table(s, 0.75, 2.0, 11.85, [1.8, 10.0], rows, row_h=0.95, header_h=0.5, size=10.5)
+    text(s, 0.75, 6.5, 11.8, 0.35, "本作品代码、文档、图表原创；AI 参与见作品介绍 §3.3。", size=10, color=GRAY)
+
+    # 16 使用说明 / 结尾
     s = new_slide(prs, DARK)
     text(s, 0.95, 0.95, 11, 0.35, "HOW TO USE", size=11, bold=True, color=RGBColor(0x8F, 0xAB, 0x9F))
     text(s, 0.95, 1.38, 11, 0.65, "三步跑起来", size=32, bold=True, color=WHITE)
@@ -415,10 +447,11 @@ def build():
     text(s, 0.95, 6.32, 11.2, 0.3, "分工：胡晨鑫（甲）模型与数据链路　·　艾义欣（乙）交互与工程链路 / 可视化 / PPT",
          size=10, color=RGBColor(0xB9, 0xCF, 0xC5))
     text(s, 0.95, 6.75, 11.2, 0.4, "AI个人学习导师-学习搭子-162610131胡晨鑫 162610129艾义欣　·　2026-12", size=10, color=RGBColor(0x8F, 0xAB, 0x9F))
-    text(s, 11.3, 7.02, 1.2, 0.3, "14", size=9, color=RGBColor(0x8F, 0xAB, 0x9F), align=PP_ALIGN.RIGHT)
+    text(s, 11.3, 7.02, 1.2, 0.3, "16", size=9, color=RGBColor(0x8F, 0xAB, 0x9F), align=PP_ALIGN.RIGHT)
 
     notes = [
         "封面：作品名 AI 个人学习导师、团队名学习搭子、成员胡晨鑫（甲）/艾义欣（乙）与学号；一句话定位：给模型补上画像、记忆、反馈闭环。",
+        "目录：先给全片路线图——为什么做、怎么做、看得见、自定义导师、效果、伦理与使用六部分。",
         "痛点：通用模型没有画像、没有长期记忆、不跟踪执行、说不清为什么；我们用一张表说明补了什么。",
         "两个闭环：内循环是一问一答（检索→切片→简报→派活→并行→仲裁→回写）；外循环是录入→更新→重排，不需要打卡。",
         "架构：界面层 / 服务层 / 能力层 / 数据层；只用 Python 标准库与原生 JS；外部只依赖模型 API，无 Key 退化为 mock。",
@@ -431,6 +464,7 @@ def build():
         "自定义导师：一个导师 = skill + 性格 + 关键词记忆；4 个内置 skill、可粘贴或从网址导入；7 种性格可选（默认不设）；下级导师只记问题关键词与用过的方法，不存原文；主导师只给它简报+任务卡+切片+自己的关键词；语音输入插件可选。",
         "效果：单次测量 2026-12-13，90s→33s、15369→9871 tokens、并行 60s→30s；SSE 0/3/13/43 秒；同时说明局限：无正式用户研究、单机单文件、标签检索。",
         "伦理：默认不外发、敏感条目当次单独同意、可删可导出；未成年人无年龄核验是明确缺口；可持续：简报压缩/并行/低推理强度，数字鸿沟与能耗仍存在；风险：幻觉、误抽、自建 skill 未审核。",
+        "参考来源：法规名称来自官方公开文本；study-coach 与 bloom-tutor 是 MIT 许可并已登记；DeepSeek 缓存文档；演示数据为构造脱敏数据。",
         "使用说明：三步跑起来——做问卷 → 提问/补充/导师 → 看计划变化；两条命令；仓库链接；AI 参与与分工如实说明。",
     ]
     for slide, note in zip(prs.slides, notes):
