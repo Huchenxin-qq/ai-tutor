@@ -76,3 +76,12 @@
 - **Topics**：`llm` `education` `learning-assistant` `python` `vanilla-js` `sse`
 - **推 GitHub 的快捷脚本**：`push-to-github.ps1 -RemoteUrl "https://github.com/<用户名>/ai-tutor.git"`（保留 Gitee 的 origin，只加 `github` 远端并推 `main`）。
 - **拿到 GitHub URL 后还要做的**：README 顶部加「GitHub 镜像：URL」；验证 Actions 绿、README 截图能显示、无痕窗口能打开、`git ls-remote github refs/heads/main` 与本地 `HEAD` 一致。
+
+## 6 完成记录（2026-12-18）
+
+- 仓库已建并推送：https://github.com/Huchenxin-qq/ai-tutor （Public、默认分支 `main`、SHA-1）。
+- 做法：用本机已有 SSH 公钥在 GitHub 加了一把 key（标题 `ai-tutor-lenovo`，Settings → SSH and GPG keys），本地 remote `github` 指 `git@github.com:Huchenxin-qq/ai-tutor.git`，`git push -u github main` 成功；之后提交同时推 Gitee 与 GitHub。
+- 踩坑：第一次建仓时哈希算法选了 GitHub 的 **SHA-256（Preview）**，本地历史是 SHA-1，push 报 `the receiving end does not support this repository's hash algorithm`；GitHub 不支持改哈希算法，于是删掉空仓、用默认 **SHA-1** 重建后再推。以后建仓时「Choose hash algorithm」要确认是 SHA-1。
+- 网络：DevSidecar 的「Git.exe代理」开着（`http.proxy=http://127.0.0.1:31181`）；git 的 HTTPS 走它，SSH 直连 GitHub；Gitee 在它的排除列表里直连。
+- 验证：`git ls-remote github refs/heads/main` 与本地 `HEAD` 一致；GitHub Actions `tests` 两次运行均 success；GitHub 上 README 顶部已显示 Gitee / GitHub 两个链接。
+- 可选未做：仓库 Topics（About 旁的齿轮里贴 `llm education learning-assistant python vanilla-js sse`）。
