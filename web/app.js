@@ -1,6 +1,7 @@
 const state = {
   questions: [], profile: null, plan: null, mastery: [], mock: true,
   model: "deepseek-chat", rating: "半懂",
+  tutors: [], tutorSkills: [], activeTutor: null,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -475,6 +476,7 @@ document.querySelectorAll(".steps button").forEach((btn) => {
   btn.addEventListener("click", () => {
     switchTab(btn.dataset.tab);
     if (btn.dataset.tab === "memory") loadMemory();
+    if (btn.dataset.tab === "tutors") loadTutors();
   });
 });
 
@@ -818,6 +820,127 @@ document.querySelectorAll("#ratings .opt").forEach((btn) => {
   });
 });
 
+/* ---------- 自定义导师：skill 人格 + 关键词记忆 ---------- */
+async function loadTutors() {
+  try {
+    const data = await api("/api/tutors");
+    state.tutors = data.tutors || [];
+    state.tutorSkills = data.skills || [];
+    const sel = $("#tutor-skill");
+    if (sel && !sel.options.length) {
+      sel.innerHTML = state.tutorSkills.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+    }
+    if (state.activeTutor && !state.tutors.some((t) => t.id === state.activeTutor)) state.activeTutor = null;
+    renderTutors();
+  } catch (err) {
+    const box = $("#tutor-list");
+    if (box) box.textContent = "加载失败：" + err.message;
+  }
+}
+
+function renderTutors() {
+  const box = $("#tutor-list");
+  if (!box) return;
+  if (!state.tutors.length) {
+    box.innerHTML = '<p class="hint">还没有导师。在下面新建一个，选一份 skill 就行。</p>';
+    return;
+  }
+  box.innerHTML = state.tutors.map((t) => {
+    const kws = t.keywords.slice(0, 10).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("")
+      || '<span class="hint">还没有关键词</span>';
+    const methods = t.methods.slice(0, 6).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("");
+    return `<div class="tutor-card${state.activeTutor === t.id ? " active" : ""}">
+      <h3>${esc(t.name)}</h3>
+      <p class="meta">${esc(t.domain)} · skill: ${esc(t.skill)} · 已聊 ${t.count} 次</p>
+      <p class="meta">问题关键词</p><div class="chips">${kws}</div>
+      ${methods ? `<p class="meta">用过的方法</p><div class="chips">${methods}</div>` : ""}
+      <div class="actions">
+        <button class="ghost tutor-pick" data-id="${esc(t.id)}">向 TA 提问</button>
+        <button class="ghost tutor-del" data-id="${esc(t.id)}">删除</button>
+      </div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll(".tutor-pick").forEach((btn) => btn.addEventListener("click", () => {
+    state.activeTutor = btn.dataset.id;
+    renderTutors();
+    const cur = state.tutors.find((t) => t.id === state.activeTutor);
+    const msg = $("#tutor-ask-msg");
+    if (msg && cur) { msg.className = "msg"; msg.textContent = `当前导师：${cur.name}（${cur.domain}）`; }
+    if ($("#tutor-question")) $("#tutor-question").focus();
+  }));
+  box.querySelectorAll(".tutor-del").forEach((btn) => btn.addEventListener("click", async () => {
+    if (!confirm("删除这个导师和它的关键词记忆？")) return;
+    try {
+      await api("/api/tutors/delete", { id: btn.dataset.id });
+      if (state.activeTutor === btn.dataset.id) state.activeTutor = null;
+      loadTutors();
+    } catch (err) { alert(err.message); }
+  }));
+}
+
+$("#create-tutor").addEventListener("click", async () => {
+  const msg = $("#tutor-msg");
+  try {
+    msg.className = "msg";
+    msg.textContent = "创建中…";
+    const data = await api("/api/tutors", {
+      name: $("#tutor-name").value.trim(),
+      domain: $("#tutor-domain").value.trim(),
+      skill: $("#tutor-skill").value,
+      prompt: $("#tutor-prompt").value.trim(),
+    });
+    msg.textContent = `已创建导师「${data.tutor.name}」，点卡片上的「向 TA 提问」开始。`;
+    $("#tutor-name").value = "";
+    $("#tutor-domain").value = "";
+    $("#tutor-prompt").value = "";
+    state.activeTutor = data.tutor.id;
+    await loadTutors();
+  } catch (err) {
+    msg.className = "msg error";
+    msg.textContent = err.message;
+  }
+});
+
+$("#ask-tutor").addEventListener("click", async () => {
+  const msg = $("#tutor-ask-msg");
+  const q = $("#tutor-question").value.trim();
+  if (!state.activeTutor) {
+    msg.className = "msg error";
+    msg.textContent = "先点某张导师卡片上的「向 TA 提问」选中导师";
+    return;
+  }
+  if (!q) {
+    msg.className = "msg error";
+    msg.textContent = "先写问题";
+    return;
+  }
+  const btn = $("#ask-tutor");
+  try {
+    btn.disabled = true;
+    btn.textContent = "思考中…";
+    msg.className = "msg";
+    msg.textContent = "";
+    const data = await api("/api/tutor_ask", { id: state.activeTutor, question: q });
+    let html = `<div class="card brief"><p class="section-title">${esc(data.tutor.name)} 的回答</p><div class="md">${mdToHtml(data.answer)}</div></div>`;
+    html += `<p class="msg">这次记住的关键词：问题 ${data.keywords.map(esc).join("、") || "无"}${data.methods.length ? "；方法 " + data.methods.map(esc).join("、") : ""}</p>`;
+    html += `<p class="section-title">${esc(data.tutor.name)} 现在记住的</p><div class="chips">` +
+      data.tutor.keywords.slice(0, 14).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("") + "</div>";
+    if (data.tutor.methods.length) {
+      html += '<div class="chips">' + data.tutor.methods.slice(0, 8).map((k) => `<span class="chip">方法 · ${esc(k.word)} ×${k.count}</span>`).join("") + "</div>";
+    }
+    $("#tutor-result").innerHTML = html;
+    $("#tutor-question").value = "";
+    state.tutors = state.tutors.map((t) => (t.id === data.tutor.id ? data.tutor : t));
+    renderTutors();
+  } catch (err) {
+    msg.className = "msg error";
+    msg.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "提问";
+  }
+});
+
 (async function init() {
   try {
     const data = await api("/api/state");
@@ -836,8 +959,9 @@ document.querySelectorAll("#ratings .opt").forEach((btn) => {
     renderRadar(state.mastery);
     renderTimeline(state.plan, checkinEntries);
     loadMemory();
+    loadTutors();
     const initial = location.hash.replace("#", "");
-    if (["quiz", "profile", "plan", "chat", "checkin", "memory", "note"].includes(initial)) switchTab(initial);
+    if (["quiz", "profile", "plan", "chat", "checkin", "memory", "note", "tutors"].includes(initial)) switchTab(initial);
   } catch (err) {
     $("#status").textContent = "服务未启动：" + err.message;
   }

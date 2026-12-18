@@ -549,3 +549,13 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
   .tl-status { display: none; }
   .tl-range, .tl-stat { font-size: 9.5px; }
 }
+
+/* ---------- 自定义导师 ---------- */
+.card.tutor-form { white-space: normal; }
+.tutor-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tutor-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--panel); }
+.tutor-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-weak); }
+.tutor-card h3 { margin: 0 0 2px; font-size: 15px; color: var(--text); }
+.tutor-card .meta { color: var(--muted); font-size: 12px; margin: 2px 0 4px; }
+.tutor-card .chips { margin: 4px 0 8px; }
+.tutor-card .actions { margin: 6px 0 0; }

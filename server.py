@@ -13,7 +13,7 @@ from threading import Thread
 from urllib.parse import urlparse
 
 from app import brief as brief_mod
-from app import classify, hotness, llm, mastery, memory, plan, profile, router, salience
+from app import classify, hotness, llm, mastery, memory, plan, profile, router, salience, tutors
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
@@ -205,6 +205,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "hot": hotness.tag_counts(),
                 }
             )
+        if path == "/api/tutors":
+            return self._json({"tutors": tutors.list_tutors(), "skills": tutors.list_skills()})
         if path == "/api/state":
             meta = plan.load_meta()
             key = self._user_key()
@@ -350,6 +352,30 @@ class Handler(SimpleHTTPRequestHandler):
                         "plan": plan_update,
                     }
                 )
+            if path == "/api/tutors":
+                try:
+                    tutor = tutors.create_tutor(
+                        data.get("name") or "",
+                        data.get("domain") or "",
+                        data.get("skill") or "study-coach",
+                        data.get("prompt") or "",
+                    )
+                except ValueError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                return self._json({"tutor": tutor})
+            if path == "/api/tutors/delete":
+                if not tutors.delete_tutor(str(data.get("id") or "")):
+                    return self._json({"error": "导师不存在"}, 404)
+                return self._json({"deleted": True})
+            if path == "/api/tutor_ask":
+                question = (data.get("question") or "").strip()
+                if not question:
+                    return self._json({"error": "问题不能为空"}, 400)
+                try:
+                    result = tutors.ask_tutor(str(data.get("id") or ""), question, api_key=self._user_key())
+                except ValueError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                return self._json(result)
             if path == "/api/checkin":
                 subject = data.get("subject") or "其他"
                 minutes = int(data.get("minutes") or 0)

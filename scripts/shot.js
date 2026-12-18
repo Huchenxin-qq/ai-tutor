@@ -155,6 +155,22 @@ async function main() {
     await waitFor(cdp, `document.querySelector("#note-result .entry")`, 30000);
     await sleep(1000);
     await evaluate(cdp, `window.scrollTo(0, 0)`);
+  } else if (scenario === "tutors") {
+    await waitFor(cdp, `document.querySelectorAll(".tutor-card").length > 0`, 15000);
+    await evaluate(
+      cdp,
+      `(() => {
+        document.querySelector(".tutor-pick").click();
+        const q = document.querySelector("#tutor-question");
+        q.value = "极限 0/0 型怎么约分？等价无穷小在什么情况下不能直接替换？";
+        q.dispatchEvent(new Event("input", { bubbles: true }));
+        document.querySelector("#ask-tutor").click();
+        return true;
+      })()`
+    );
+    await waitFor(cdp, `document.querySelector("#tutor-result .card")`, 30000);
+    await sleep(800);
+    await evaluate(cdp, `window.scrollTo(0, 0)`);
   } else if (scenario === "memory") {
     await evaluate(cdp, `document.querySelector('[data-tab="memory"]').click()`);
     await waitFor(cdp, `document.querySelectorAll(".mgroup").length > 0`, 15000);

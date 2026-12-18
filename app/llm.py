@@ -125,6 +125,11 @@ def chat(
 
 
 def mock_reply(system: str, user: str) -> str:
+    if "【自定义导师设定】" in system:
+        return (
+            "（mock 导师）先抓住你问题里的卡点：把它复述一遍 → 给一个最小步骤 → 留一道自测。\n\n"
+            "【本次关键词】问题：极限、约分；方法：等价无穷小、洛必达法则"
+        )
     if "画像更新" in system:
         updates = {}
         if "时间" in user:

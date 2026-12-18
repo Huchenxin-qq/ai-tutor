@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 个人学习导师</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232f5d50'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='serif'>导</text></svg>">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <header class="topbar">
@@ -29,6 +29,7 @@
     <button data-tab="checkin"><span class="num">05</span><span>打卡</span></button>
     <button data-tab="memory"><span class="num">06</span><span>记忆</span></button>
     <button data-tab="note"><span class="num">07</span><span>补充</span></button>
+    <button data-tab="tutors"><span class="num">08</span><span>导师</span></button>
   </nav>
 
   <main>
@@ -135,8 +136,40 @@
       </div>
       <div id="note-result"></div>
     </section>
+
+    <section id="tab-tutors" class="panel" hidden>
+      <div class="hero">
+        <h2>自定义导师</h2>
+        <p>给导师起个名字、绑定一份 skill（study-coach / bloom-tutor / 自己的），之后每次提问，导师只记下问题的关键词和用过的学习方法——越聊越懂你在这门专业上的卡点。</p>
+      </div>
+      <div id="tutor-list" class="tutor-list"></div>
+      <div class="card tutor-form">
+        <p class="section-title">新建导师</p>
+        <div class="row">
+          <input id="tutor-name" placeholder="导师名，如：高数教练">
+          <input id="tutor-domain" placeholder="领域，如：高等数学">
+        </div>
+        <div class="row">
+          <select id="tutor-skill"></select>
+          <input id="tutor-prompt" placeholder="选「自定义」时，粘贴你的 skill / 导师设定（至少 20 字）">
+        </div>
+        <div class="actions">
+          <button id="create-tutor" class="primary">创建导师</button>
+          <span id="tutor-msg" class="msg">内置 skill 来自 .thirdparty 与 skills/，复用来源见 THIRD_PARTY.md</span>
+        </div>
+      </div>
+      <div class="card tutor-form">
+        <p class="section-title">向导师提问</p>
+        <textarea id="tutor-question" rows="3" placeholder="点上面某张导师卡片上的「向 TA 提问」选中导师，再写你的问题…"></textarea>
+        <div class="actions">
+          <button id="ask-tutor" class="primary">提问</button>
+          <span id="tutor-ask-msg" class="msg">回答后只保存关键词与方法，不保存问题原文</span>
+        </div>
+        <div id="tutor-result"></div>
+      </div>
+    </section>
   </main>
 
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

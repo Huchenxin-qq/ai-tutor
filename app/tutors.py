@@ -1,0 +1,235 @@
+"""自定义导师：绑定一份 skill 的导师人格 + 只记关键词的导师记忆。
+
+导师记忆单独存 data/tutors.json，不写进 experiences.txt，不动记忆字段契约。
+每次提问后只记：问题关键词、用过的学习方法（来自回答末尾的【本次关键词】行，
+没有该行时回退到规则分类标签），不存问题原文。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from datetime import date
+
+from . import llm, lock
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(BASE, "data")
+TUTORS = os.path.join(DATA, "tutors.json")
+
+SKILLS = [
+    {"id": "study-coach", "name": "study-coach（诊断 → 计划 → 复盘）",
+     "path": os.path.join(BASE, ".thirdparty", "study-coach.SKILL.md")},
+    {"id": "bloom-tutor", "name": "bloom-tutor（苏格拉底式提问）",
+     "path": os.path.join(BASE, ".thirdparty", "bloom.SKILL.md")},
+    {"id": "subject", "name": "subject（学科教学）",
+     "path": os.path.join(BASE, "skills", "subject.md")},
+    {"id": "planner", "name": "planner（学习计划）",
+     "path": os.path.join(BASE, "skills", "planner.md")},
+    {"id": "custom", "name": "自定义（自己粘贴 skill）", "path": ""},
+]
+SKILL_MAP = {item["id"]: item for item in SKILLS}
+
+MAX_TUTORS = 10
+MAX_KEYWORDS = 30
+MAX_PROMPT = 8000
+
+
+def list_skills() -> list[dict]:
+    return [{"id": s["id"], "name": s["name"], "custom": s["id"] == "custom"} for s in SKILLS]
+
+
+def _load() -> list[dict]:
+    if not os.path.exists(TUTORS):
+        return []
+    try:
+        with open(TUTORS, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return []
+    tutors = data.get("tutors") if isinstance(data, dict) else []
+    return tutors if isinstance(tutors, list) else []
+
+
+def _write(tutors: list[dict]) -> None:
+    os.makedirs(DATA, exist_ok=True)
+    tmp = TUTORS + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"tutors": tutors}, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, TUTORS)
+
+
+def _save(tutors: list[dict]) -> None:
+    os.makedirs(DATA, exist_ok=True)
+    with lock.file_lock(TUTORS + ".lock"):
+        _write(tutors)
+
+
+def _clean_words(words) -> list[str]:
+    out: list[str] = []
+    for word in words or []:
+        word = re.sub(r"\s+", "", str(word)).strip("、，,。.;；:：")
+        if word and word not in {"无", "none", "None"} and word not in out:
+            out.append(word[:20])
+    return out[:8]
+
+
+def _counts_to_list(counts: dict) -> list[dict]:
+    return [{"word": w, "count": c} for w, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def _top(counts: dict, limit: int = 8) -> str:
+    ordered = sorted(counts.items(), key=lambda kv: -kv[1])[:limit]
+    return "、".join(f"{w}×{c}" if c > 1 else w for w, c in ordered) or "（暂无）"
+
+
+def public(tutor: dict) -> dict:
+    return {
+        "id": tutor["id"],
+        "name": tutor["name"],
+        "domain": tutor["domain"],
+        "skill": tutor.get("skill", "study-coach"),
+        "created": tutor.get("created", ""),
+        "count": tutor.get("count", 0),
+        "keywords": _counts_to_list(tutor.get("keywords", {})),
+        "methods": _counts_to_list(tutor.get("methods", {})),
+        "recent": (tutor.get("recent") or [])[-5:],
+    }
+
+
+def list_tutors() -> list[dict]:
+    return [public(t) for t in _load()]
+
+
+def create_tutor(name: str, domain: str, skill: str = "study-coach", prompt: str = "") -> dict:
+    name = (name or "").strip()[:24]
+    domain = (domain or "").strip()[:40]
+    if not name or not domain:
+        raise ValueError("导师名和领域都要填")
+    skill = (skill or "study-coach").strip()
+    if skill not in SKILL_MAP:
+        raise ValueError("未知的 skill")
+    prompt = (prompt or "").strip()
+    if skill == "custom" and len(prompt) < 20:
+        raise ValueError("自定义 skill 至少写 20 个字")
+    if len(prompt) > MAX_PROMPT:
+        raise ValueError("自定义 skill 太长了（上限 8000 字）")
+    tutors = _load()
+    if len(tutors) >= MAX_TUTORS:
+        raise ValueError(f"最多 {MAX_TUTORS} 个导师")
+    existing = {str(t.get("id", "")) for t in tutors}
+    number = 1
+    while f"t{number}" in existing:
+        number += 1
+    tutor = {
+        "id": f"t{number}",
+        "name": name,
+        "domain": domain,
+        "skill": skill,
+        "prompt": prompt if skill == "custom" else "",
+        "created": date.today().isoformat(),
+        "count": 0,
+        "keywords": {},
+        "methods": {},
+        "recent": [],
+    }
+    _save(tutors + [tutor])
+    return public(tutor)
+
+
+def delete_tutor(tutor_id: str) -> bool:
+    tutors = _load()
+    left = [t for t in tutors if t.get("id") != tutor_id]
+    if len(left) == len(tutors):
+        return False
+    _save(left)
+    return True
+
+
+def _skill_text(tutor: dict) -> str:
+    if tutor.get("skill") == "custom":
+        return tutor.get("prompt") or ""
+    path = SKILL_MAP.get(tutor.get("skill", ""), {}).get("path", "")
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    return ""
+
+
+def system_prompt(tutor: dict) -> str:
+    memory = (
+        "问题关键词：" + _top(tutor.get("keywords", {})) + "\n"
+        "用过的学习方法：" + _top(tutor.get("methods", {})) + "\n"
+    )
+    return (
+        _skill_text(tutor).strip()
+        + "\n\n---\n【自定义导师设定】\n"
+        + f"你是「{tutor['name']}」，专注领域：{tutor['domain']}。\n"
+        + "下面是这个学生以前在你这里留下的关键词（只存了关键词，没有原文）：\n"
+        + memory
+        + "回答要求：先衔接这些已出现过的卡点，但不要假设没有记录的事。"
+        + "回答最后单独一行输出：\n"
+        + "【本次关键词】问题：词1、词2；方法：词1、词2\n"
+        + "只写 2–5 个关键词（问题主题 / 用到的方法），用顿号分隔，不要写完整句子。"
+    )
+
+
+KEYWORD_LINE = re.compile(r"^\s*【本次关键词】\s*(.+?)\s*$", re.M)
+
+
+def parse_keywords(answer: str) -> tuple[list[str], list[str], str]:
+    """从回答末尾取出【本次关键词】行；返回 (问题关键词, 方法, 去掉该行的正文)。"""
+    match = KEYWORD_LINE.search(answer or "")
+    if not match:
+        return [], [], (answer or "").strip()
+    body = KEYWORD_LINE.sub("", answer).strip()
+    question_words: list[str] = []
+    method_words: list[str] = []
+    for part in re.split(r"[;；]", match.group(1)):
+        if "问题" in part:
+            question_words = _clean_words(re.split(r"[:：]", part, 1)[-1].split("、"))
+        elif "方法" in part:
+            method_words = _clean_words(re.split(r"[:：]", part, 1)[-1].split("、"))
+    return question_words, method_words, body
+
+
+def fallback_keywords(question: str) -> list[str]:
+    from . import classify
+
+    rule = classify._rule(question)  # 只取规则标签，不调模型
+    return _clean_words(rule["tags"][:4]) if rule else []
+
+
+def ask_tutor(tutor_id: str, question: str, api_key: str | None = None) -> dict:
+    tutors = _load()
+    tutor = next((t for t in tutors if t.get("id") == tutor_id), None)
+    if not tutor:
+        raise ValueError("导师不存在")
+    question = (question or "").strip()
+    if len(question) < 2:
+        raise ValueError("问题太短")
+    raw = llm.chat(system_prompt(tutor), question, temperature=0.5, max_tokens=1800, api_key=api_key)
+    q_words, methods, answer = parse_keywords(raw)
+    if not q_words:
+        q_words = fallback_keywords(question)
+
+    with lock.file_lock(TUTORS + ".lock"):
+        tutors = _load()
+        tutor = next((t for t in tutors if t.get("id") == tutor_id), None)
+        if not tutor:
+            raise ValueError("导师不存在")
+        for word in q_words:
+            tutor.setdefault("keywords", {})[word] = tutor["keywords"].get(word, 0) + 1
+        for word in methods:
+            tutor.setdefault("methods", {})[word] = tutor["methods"].get(word, 0) + 1
+        for field in ("keywords", "methods"):
+            items = sorted(tutor.get(field, {}).items(), key=lambda kv: (-kv[1], kv[0]))[:MAX_KEYWORDS]
+            tutor[field] = dict(items)
+        tutor["count"] = tutor.get("count", 0) + 1
+        tutor.setdefault("recent", []).append(
+            {"date": date.today().isoformat(), "question": q_words, "methods": methods}
+        )
+        tutor["recent"] = tutor["recent"][-20:]
+        _write(tutors)
+    return {"tutor": public(tutor), "answer": answer, "keywords": q_words, "methods": methods}
