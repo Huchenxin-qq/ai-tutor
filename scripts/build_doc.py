@@ -28,10 +28,11 @@ GREEN = RGBColor(0x2F, 0x5D, 0x50)
 DARK = RGBColor(0x22, 0x30, 0x2B)
 GRAY = RGBColor(0x5B, 0x6B, 0x64)
 
-CN_BODY = "宋体"
-CN_HEAD = "黑体"
-EN_BODY = "Times New Roman"
-MONO = "Consolas"
+# 全部用开源字体：Noto Serif SC / Noto Sans SC / Source Code Pro（SIL OFL 1.1）
+CN_BODY = "Noto Serif SC"
+CN_HEAD = "Noto Sans SC"
+EN_BODY = "Noto Serif SC"
+MONO = "Source Code Pro"
 
 
 def set_font(run, cn=CN_BODY, en=EN_BODY, size=None, bold=None, color=None):

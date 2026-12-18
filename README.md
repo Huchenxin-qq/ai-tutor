@@ -61,7 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 
 ## 文档入口
 
-- 最终提交件：`docs/` 下官方命名的 PDF、PPTX（各 24 页 / 16 页；文件名按作业要求含姓名学号，这里不重复展示）
+- 最终提交件：`docs/` 下官方命名的 PDF、PPTX（各 27 页 / 16 页；文件名按作业要求含姓名学号，这里不重复展示）
 - 可编辑源：`docs/作品介绍.docx`、`docs/作品介绍.md`、`docs/展示PPT.pptx`
 - 官方要求逐条核对：`docs/作业要求核对.md`；版权与第三方自查：`docs/版权与第三方核对.md`
 - 交接与分工：`docs/项目进度与交接.md`、`docs/任务分配总表.md`
