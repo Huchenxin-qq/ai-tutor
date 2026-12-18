@@ -5,6 +5,10 @@ const state = {
 
 const $ = (sel) => document.querySelector(sel);
 
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[c]));
+
 const LABELS = {
   goals: "目标", constraints: "硬约束", subjects: "科目", notes: "补充",
   level: "当前水平", basics: "已掌握", weekly_hours: "每周时间",
@@ -234,6 +238,135 @@ function renderMastery(list) {
     + '<p class="hint">按打卡时长与自评估算，只用于调整计划，不是成绩。</p>';
 }
 
+/* ---------- F2 掌握度雷达图（纯 SVG，数据来自 mastery[].score） ---------- */
+function renderRadar(list) {
+  const box = $("#radar");
+  if (!box) return;
+  const items = (list || []).slice(0, 4);
+  if (!items.length) { box.innerHTML = ""; return; }
+  const C = 160, R = 104;
+  const angles = [-90, 0, 90, 180].map((d) => (d * Math.PI) / 180);
+  const at = (i, frac) => [
+    C + R * frac * Math.cos(angles[i]),
+    C + R * frac * Math.sin(angles[i]),
+  ];
+  const poly = (pts) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const ring = (frac) => poly(angles.map((_, i) => at(i, frac)));
+  const grid = [0.25, 0.5, 0.75, 1]
+    .map((f) => `<polygon class="radar-grid" points="${ring(f)}"/>`).join("");
+  const axes = angles.map((_, i) => {
+    const [x, y] = at(i, 1);
+    return `<line class="radar-axis" x1="${C}" y1="${C}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+  }).join("");
+  const scores = items.map((it) => Math.max(0, Math.min(100, Number(it.score) || 0)));
+  const shape = poly(items.map((_, i) => at(i, scores[i] / 100)));
+  const dots = items.map((_, i) => {
+    const [x, y] = at(i, scores[i] / 100);
+    return `<circle class="radar-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`;
+  }).join("");
+  const labels = items.map((it, i) => {
+    const [x, y] = at(i, 1);
+    const anchor = i === 0 || i === 2 ? "middle" : i === 1 ? "start" : "end";
+    const lx = i === 1 ? x + 8 : i === 3 ? x - 8 : x;
+    const ly = i === 0 ? y - 12 : i === 2 ? y + 18 : y + 2;
+    return `<text class="radar-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${esc(it.subject)}</text>`
+      + `<text class="radar-score" x="${lx.toFixed(1)}" y="${(ly + 15).toFixed(1)}" text-anchor="${anchor}">${scores[i]}</text>`;
+  }).join("");
+  box.innerHTML = '<p class="section-title">掌握度雷达 · 满分 100</p>'
+    + `<svg class="radar-svg" viewBox="0 0 320 320" role="img" aria-label="四科掌握度雷达图">`
+    + grid + axes
+    + `<polygon class="radar-shape" points="${shape}"/>`
+    + dots + labels
+    + "</svg>";
+}
+
+/* ---------- F3 学习路径时间线（以 plan.updated 为第 1 周起点，4 阶段 × 7 天） ---------- */
+let checkinEntries = [];
+let timelineSelected = -1;
+let timelinePlanKey = "";
+
+function parseDay(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function shortDay(d) {
+  return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function extractCheckins(groups) {
+  const out = [];
+  for (const g of groups || []) {
+    for (const e of g.entries || []) {
+      if (e.source === "review") out.push(e);
+    }
+  }
+  return out;
+}
+
+function renderTimeline(plan, checkins) {
+  const box = $("#timeline");
+  if (!box) return;
+  const start = parseDay(plan && plan.updated);
+  if (!start) {
+    box.innerHTML = '<p class="timeline-empty">先生成计划</p>';
+    timelineSelected = -1;
+    timelinePlanKey = "";
+    return;
+  }
+  const key = `${plan.updated || ""}|${plan.version || ""}`;
+  if (key !== timelinePlanKey) { timelinePlanKey = key; timelineSelected = -1; }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const stages = [];
+  for (let i = 0; i < 4; i++) {
+    const s = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i * 7);
+    const e = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (i + 1) * 7);
+    const status = today >= e ? "done" : today >= s ? "current" : "upcoming";
+    const entries = (checkins || []).filter((c) => {
+      const d = parseDay(c.date);
+      return d && d >= s && d < e;
+    });
+    const minutes = entries.reduce((sum, c) => {
+      const m = /(\d+)\s*分钟/.exec(c.text || "");
+      return sum + (m ? Number(m[1]) : 0);
+    }, 0);
+    stages.push({ i, s, e, status, entries, minutes });
+  }
+  if (timelineSelected < 0 || timelineSelected > 3) {
+    const cur = stages.findIndex((st) => st.status === "current");
+    timelineSelected = cur >= 0 ? cur : (today < stages[0].s ? 0 : 3);
+  }
+
+  const statusText = { done: "已完成", current: "进行中", upcoming: "未开始" };
+  const nodes = stages.map((st) => `
+    <button type="button" class="tl-node ${st.status}${st.i === timelineSelected ? " selected" : ""}" data-index="${st.i}" aria-pressed="${st.i === timelineSelected}">
+      <span class="tl-dot"></span>
+      <span class="tl-label">第 ${st.i + 1} 阶段<span class="tl-status">${statusText[st.status]}</span></span>
+      <span class="tl-range">${shortDay(st.s)} – ${shortDay(new Date(st.e.getTime() - 86400000))}</span>
+      <span class="tl-stat">${st.entries.length} 次 · ${st.minutes} 分钟</span>
+    </button>`).join("");
+
+  const sel = stages[timelineSelected];
+  const list = sel.entries.length
+    ? `<ul class="slices">${sel.entries.map((en) => `<li><span class="idx">#${en.id}</span><span>${esc(en.date)} · ${esc(en.text)}</span></li>`).join("")}</ul>`
+    : '<p class="timeline-none">这段时间没有打卡</p>';
+
+  box.innerHTML = '<p class="section-title">学习路径 · 四阶段时间线</p>'
+    + `<p class="timeline-meta">起点 ${esc(plan.updated)} · 每阶段 7 天</p>`
+    + `<div class="timeline-track">${nodes}</div>`
+    + `<div class="tl-detail"><p class="tl-detail-title">第 ${timelineSelected + 1} 阶段打卡（${sel.entries.length} 条）</p>${list}</div>`;
+
+  box.querySelectorAll(".tl-node").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      timelineSelected = Number(btn.dataset.index);
+      renderTimeline(plan, checkins);
+    });
+  });
+}
+
 function renderChat(data) {
   const root = $("#chat-result");
   root.innerHTML = "";
@@ -348,6 +481,8 @@ async function loadMemory() {
   const box = $("#memory-box");
   try {
     const data = await api("/api/memory");
+    checkinEntries = extractCheckins(data.groups);
+    renderTimeline(state.plan, checkinEntries);
     box.innerHTML = "";
     if (!data.groups.length) {
       box.textContent = "还没有记忆条目。";
@@ -475,6 +610,7 @@ $("#gen-plan").addEventListener("click", async () => {
     const data = await api("/api/plan", {});
     state.plan = data.plan;
     renderPlan();
+    renderTimeline(state.plan, checkinEntries);
   } catch (err) {
     box.textContent = err.message;
   }
@@ -663,6 +799,8 @@ $("#check").addEventListener("click", async () => {
     }
     $("#checkin-result").innerHTML = html;
     renderMastery(data.mastery);
+    renderRadar(data.mastery);
+    loadMemory();
   } catch (err) {
     $("#checkin-result").innerHTML = `<p class="msg error">${err.message}</p>`;
   } finally {
@@ -694,6 +832,8 @@ document.querySelectorAll("#ratings .opt").forEach((btn) => {
     renderProfile();
     renderPlan();
     renderMastery(state.mastery);
+    renderRadar(state.mastery);
+    renderTimeline(state.plan, checkinEntries);
     loadMemory();
     const initial = location.hash.replace("#", "");
     if (["quiz", "profile", "plan", "chat", "checkin", "memory", "note"].includes(initial)) switchTab(initial);

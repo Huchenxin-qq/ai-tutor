@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 个人学习导师</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232f5d50'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='serif'>导</text></svg>">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header class="topbar">
@@ -65,6 +65,7 @@
         <span class="msg">依据你的画像生成，可随复盘重排</span>
       </div>
       <p id="plan-meta" class="plan-meta"></p>
+      <div id="timeline" class="timeline"></div>
       <article id="plan-box" class="card empty">还没有计划。</article>
     </section>
 
@@ -101,6 +102,7 @@
         <span class="msg">提交后会回写画像，并让模型调整下一周任务</span>
       </div>
       <div id="checkin-result"></div>
+      <div id="radar" class="radar"></div>
       <div class="mastery" id="mastery"></div>
     </section>
 
@@ -135,6 +137,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

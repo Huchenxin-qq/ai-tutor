@@ -460,6 +460,75 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .row-actions .link:hover { color: var(--text); }
 .row-actions .link.danger:hover { color: var(--danger); }
 
+/* ---------- F2 掌握度雷达图 ---------- */
+.radar { margin: 4px 0 8px; }
+.radar-svg { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; overflow: visible; }
+.radar-grid { fill: none; stroke: var(--line); stroke-width: 1; }
+.radar-axis { stroke: var(--line-soft); stroke-width: 1; }
+.radar-shape { fill: rgba(47, 93, 80, 0.16); stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
+.radar-dot { fill: var(--accent); }
+.radar-label { fill: var(--muted); font-size: 12px; }
+.radar-score { fill: var(--text); font-size: 11px; font-family: var(--mono); }
+
+/* ---------- F3 学习路径时间线 ---------- */
+.timeline { margin: 8px 0 18px; }
+.timeline-empty { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.timeline-meta { color: var(--muted); font-size: 12px; margin: 0 0 10px; font-family: var(--mono); }
+.timeline-track { position: relative; display: flex; padding: 6px 0 2px; }
+.timeline-track::before {
+  content: "";
+  position: absolute;
+  left: 12.5%;
+  right: 12.5%;
+  top: 15px;
+  height: 2px;
+  background: var(--line);
+}
+.tl-node {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 4px 4px;
+  text-align: center;
+}
+.tl-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 4px auto 7px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  position: relative;
+  z-index: 1;
+}
+.tl-node.done .tl-dot { background: var(--accent); border-color: var(--accent); }
+.tl-node.current .tl-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-weak);
+}
+.tl-node.selected .tl-dot { box-shadow: 0 0 0 5px var(--accent-weak); }
+.tl-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.tl-node.current .tl-label, .tl-node.selected .tl-label, .tl-node:hover .tl-label { color: var(--text); }
+.tl-status { display: inline-block; margin-left: 4px; font-size: 10px; font-weight: 400; color: var(--muted); }
+.tl-node.current .tl-status { color: var(--accent); }
+.tl-range, .tl-stat {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  line-height: 1.5;
+}
+.tl-detail { margin-top: 2px; }
+.tl-detail-title { font-size: 12px; color: var(--muted); margin: 0; }
+.timeline-none { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+
 @media (max-width: 640px) {
   .topbar-inner { padding: 14px 16px; gap: 10px; }
   .brand { min-width: 0; }
@@ -476,4 +545,7 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
   .row { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 84px 1fr; }
   .hero h2 { font-size: 20px; }
+  .tl-label { font-size: 11px; }
+  .tl-status { display: none; }
+  .tl-range, .tl-stat { font-size: 9.5px; }
 }
