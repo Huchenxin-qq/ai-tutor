@@ -268,7 +268,7 @@ function renderRadar(list) {
     const [x, y] = at(i, 1);
     const anchor = i === 0 || i === 2 ? "middle" : i === 1 ? "start" : "end";
     const lx = i === 1 ? x + 8 : i === 3 ? x - 8 : x;
-    const ly = i === 0 ? y - 12 : i === 2 ? y + 18 : y + 2;
+    const ly = i === 0 ? y - 24 : i === 2 ? y + 18 : y + 2;
     return `<text class="radar-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${esc(it.subject)}</text>`
       + `<text class="radar-score" x="${lx.toFixed(1)}" y="${(ly + 15).toFixed(1)}" text-anchor="${anchor}">${scores[i]}</text>`;
   }).join("");
@@ -280,7 +280,7 @@ function renderRadar(list) {
     + "</svg>";
 }
 
-/* ---------- F3 学习路径时间线（以 plan.updated 为第 1 周起点，4 阶段 × 7 天） ---------- */
+/* ---------- F3 学习路径时间线（以 plan.started 为第 1 周起点，4 阶段 × 7 天） ---------- */
 let checkinEntries = [];
 let timelineSelected = -1;
 let timelinePlanKey = "";
@@ -308,14 +308,15 @@ function extractCheckins(groups) {
 function renderTimeline(plan, checkins) {
   const box = $("#timeline");
   if (!box) return;
-  const start = parseDay(plan && plan.updated);
+  const startDay = (plan && (plan.started || plan.updated)) || "";
+  const start = parseDay(startDay);
   if (!start) {
     box.innerHTML = '<p class="timeline-empty">先生成计划</p>';
     timelineSelected = -1;
     timelinePlanKey = "";
     return;
   }
-  const key = `${plan.updated || ""}|${plan.version || ""}`;
+  const key = `${startDay}|${plan.version || ""}`;
   if (key !== timelinePlanKey) { timelinePlanKey = key; timelineSelected = -1; }
 
   const today = new Date();
@@ -355,7 +356,7 @@ function renderTimeline(plan, checkins) {
     : '<p class="timeline-none">这段时间没有打卡</p>';
 
   box.innerHTML = '<p class="section-title">学习路径 · 四阶段时间线</p>'
-    + `<p class="timeline-meta">起点 ${esc(plan.updated)} · 每阶段 7 天</p>`
+    + `<p class="timeline-meta">起点 ${esc(startDay)} · 每阶段 7 天</p>`
     + `<div class="timeline-track">${nodes}</div>`
     + `<div class="tl-detail"><p class="tl-detail-title">第 ${timelineSelected + 1} 阶段打卡（${sel.entries.length} 条）</p>${list}</div>`;
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import threading
 import unittest
+from unittest.mock import patch
 
 from app import plan
 
@@ -38,6 +39,24 @@ class PlanTest(TempData):
         versions = [plan._read()["version"]]
         self.assertEqual(versions, [12])
         self.assertTrue(os.path.exists(plan.PLAN))
+
+    def test_started_stays_fixed_across_replans(self):
+        first = plan.save_plan("第一版计划", "初次生成")
+        second = plan.save_plan("重排后的计划", "按最近提问重排")
+        self.assertTrue(first["started"])
+        self.assertEqual(second["started"], first["started"])
+        self.assertEqual(plan.load_meta()["started"], first["started"])
+        self.assertNotEqual(second["updated"], "")
+
+    def test_qa_seen_is_read_back_for_auto_replan(self):
+        plan.save_plan("第一版计划", "初次生成", qa_seen=10)
+        self.assertEqual(plan._read()["qa_seen"], 10)
+        with patch.object(plan, "qa_count", return_value=11):
+            self.assertFalse(plan.question_replan_due(3))
+        with patch.object(plan, "qa_count", return_value=12):
+            self.assertFalse(plan.question_replan_due(3))
+        with patch.object(plan, "qa_count", return_value=13):
+            self.assertTrue(plan.question_replan_due(3))
 
 
 if __name__ == "__main__":

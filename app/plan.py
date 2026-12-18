@@ -26,11 +26,16 @@ def _read() -> dict:
         return {}
     with open(PLAN, encoding="utf-8") as fh:
         data = json.load(fh)
+    updated = data.get("updated") or ""
     return {
         "text": data.get("text") or "",
         "version": data.get("version") or (1 if data.get("text") else 0),
         "reason": data.get("reason") or "",
-        "updated": data.get("updated") or "",
+        "updated": updated,
+        # 计划第一次生成的时间；重排只改 updated，不改 started（时间线起点用）
+        "started": data.get("started") or updated,
+        # 上次按提问重排时已消化的提问数，用于每 N 条才重排一次
+        "qa_seen": data.get("qa_seen"),
     }
 
 
@@ -40,6 +45,7 @@ def save_plan(
     os.makedirs(DATA, exist_ok=True)
     with lock.file_lock(PLAN + ".lock"):
         old = _read()
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
         if qa_seen is None:
             qa_seen = old.get("qa_seen")
             if qa_seen is None:
@@ -49,7 +55,8 @@ def save_plan(
             "text": text,
             "version": version if version is not None else old.get("version", 0) + 1,
             "reason": reason,
-            "updated": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "updated": now,
+            "started": old.get("started") or now,
             "qa_seen": int(qa_seen),
         }
         tmp = PLAN + ".tmp"
