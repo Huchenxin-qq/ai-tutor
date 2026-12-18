@@ -2,7 +2,7 @@
 
 > 整理时间：2026-12-18
 > 一句话：**官方原文写的是 Gitee**；GitHub 先做镜像/备份。若要把提交链接换成 GitHub，先确认老师接受，再按第 4 节改文档链接并重出 PDF/PPT。
-> **2026-12-18 晚更新**：GitHub 镜像已设为 **Private**，公开面署名改为团队名「学习搭子」+ 甲/乙（不再展示实名学号）；原因与做法见 §8。
+> **2026-12-18 晚更新**：GitHub 镜像**保持 Public**（甲希望公开，不然白做）；README/AUTHORS/LICENSE 公开面署名用团队名「学习搭子」+ 甲/乙，不写实名学号；官方 PDF/PPT 按作业要求保留实名。详见 §8。
 
 ## 1 官方要求对照（作品作业截图 / 方案与提纲）
 
@@ -93,14 +93,16 @@
 - GitHub 的 Contributors 列表只统计能匹配到 GitHub 账号的提交作者：目前只有 `Huchenxin-qq`（1 次贡献）。历史里 `艾义欣 <162610129@nuaa.edu.cn>` 的 1 个提交（`b6fbdd0`）和 `team` 的 31 个提交都没匹配到账号。
 - 让艾义欣出现在 Contributors：用 **162610129@nuaa.edu.cn** 注册 GitHub 并验证这个邮箱（或把它加到账号的 Emails），GitHub 会自动关联历史提交；再在仓库 Settings → Collaborators 邀请她。
 
-## 8 隐私调整（2026-12-18 晚，最终状态）
+## 8 署名与公开范围（2026-12-18 晚，最终状态）
 
-- 甲提出：GitHub 是公开平台，不想把真实姓名、学号、队友实名挂在上面；且艾义欣没有 GitHub 账号。
-- 处理：
-  - GitHub 仓库已通过 Settings → Danger Zone → Change visibility 改为 **Private**（GitHub 只是镜像；官方提交仍是公开的 Gitee，PDF/PPT 里的实名学号按作业要求保留）；
-  - README 顶部作者行 → 「学习搭子（甲：模型与数据链路 · 乙：交互与工程链路）」；README 任务分配与 `AUTHORS` 都用 **甲/乙**，不再写实名学号；`LICENSE` 版权人 → 学习搭子；
-  - README 不再列出含姓名的官方文件名，改为「docs/ 下官方命名的 PDF、PPTX」；
-  - 官方 PDF/PPT（提交件）仍保留实名学号——这是作业硬性命名要求，只用于提交、不在公开面展示。
-- Contributors：GitHub 只统计匹配到 GitHub 账号的提交者，目前只有 `Huchenxin-qq`。艾义欣没有账号，**不需要**为 Contributors 注册；若以后她想协作，注册后由仓库 Settings → Collaborators 邀请即可。
-- 验证：未登录访问 `api.github.com/repos/Huchenxin-qq/ai-tutor` 返回 **404**（私有生效）；SSH push 正常；Actions 页面 5 次运行均绿（最新 `48be48f`）。
-- 若以后想把 GitHub 改回 Public：先在 README/AUTHORS 保持甲/乙代号，并考虑把 docs 里含实名学号的 PDF/PPT/`build_ppt.py`、`作品介绍.md` 也脱敏，再 Change visibility；不要直接公开。
+- 过程：先因「不想把实名学号挂公开平台」把 GitHub 改成 Private；甲随后表示「做镜像不公开就白做了」→ 已改回 **Public**（同一仓库、同一 URL，历史与文件都没变）。最终：**Gitee 公开 + GitHub 公开**。
+- 公开面署名：
+  - README 顶部作者行 → 「学习搭子（甲：模型与数据链路 · 乙：交互与工程链路）」；README 任务分配（细分）与 `AUTHORS` 都用 **甲/乙**，不写实名学号；`LICENSE` 版权人 → 学习搭子；
+  - README 不列含姓名的官方文件名，写「docs/ 下官方命名的 PDF、PPTX」。
+- **仍会公开的实名信息**（作业要求，和 Gitee 上一样）：
+  - `docs/` 里官方命名的 PDF/PPT 文件名与封面有真实姓名、学号（作业硬性命名要求）；
+  - `作品介绍.md`、`build_ppt.py` 等生成源里也有姓名/学号；
+  - git 历史里有 `艾义欣 <162610129@nuaa.edu.cn>` 的 1 个提交、`huchenxin <3632504073@qq.com>`，以及早期占位作者 `team`。
+  - 若要「公开但完全不实名」：需要重写 git 历史（filter-repo）+ 对 docs/PDF/PPT 全部脱敏，属于另一项大改；目前**没有做**。
+- Contributors：GitHub 只统计匹配到 GitHub 账号的提交者，目前只有 `Huchenxin-qq`。艾义欣没有账号，**不需要**为 Contributors 注册；若以后想协作，注册后由 Settings → Collaborators 邀请即可。
+- 验证：未登录 API 返回 **200**（公开生效）；本地与远端 `main` = `291a568`；Actions 5 次运行均绿；README 顶部镜像链接可用。

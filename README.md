@@ -3,7 +3,7 @@
 **作者：学习搭子（甲：模型与数据链路 · 乙：交互与工程链路）**
 
 《计算与智能导论》团队作品（两人）。
-仓库（Gitee，官方提交）：https://gitee.com/nuaa-huchenxin/ai-tutor ｜ GitHub 私有镜像：https://github.com/Huchenxin-qq/ai-tutor
+仓库（Gitee，官方提交）：https://gitee.com/nuaa-huchenxin/ai-tutor ｜ GitHub 镜像：https://github.com/Huchenxin-qq/ai-tutor
 
 冷启动问卷 → 结构化画像 → 阶段计划 → 主导师简报派活 → 多角色并行回答 → 回写记忆；
 「补充」页录入一段话即可更新画像与记忆、触发计划重排；「导师」页可以自定义导师
