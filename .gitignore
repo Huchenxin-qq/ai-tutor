@@ -19,3 +19,4 @@ data/*.tmp
 *.bak*
 tools/
 data/tutors.json
+data/role_memory.json

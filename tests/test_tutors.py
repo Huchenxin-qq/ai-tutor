@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import os
 import unittest
+from unittest.mock import patch
 
-from app import tutors
+from app import brief, tutors
 
 from .base import TempData
 
@@ -14,12 +15,15 @@ class TutorsTest(TempData):
         super().setUp()
         self._data = tutors.DATA
         self._tutors = tutors.TUTORS
+        self._role_memory = tutors.ROLE_MEMORY
         tutors.DATA = self.dir
         tutors.TUTORS = os.path.join(self.dir, "tutors.json")
+        tutors.ROLE_MEMORY = os.path.join(self.dir, "role_memory.json")
 
     def tearDown(self) -> None:
         tutors.DATA = self._data
         tutors.TUTORS = self._tutors
+        tutors.ROLE_MEMORY = self._role_memory
         super().tearDown()
 
     def test_create_validate_and_delete(self):
@@ -81,6 +85,44 @@ class TutorsTest(TempData):
         self.assertEqual(body, "正文")
         self.assertEqual(tutors.parse_keywords("没有关键词行")[0], [])
         self.assertIn("极限", tutors.fallback_keywords("高数极限学不会"))
+
+    def test_role_answer_is_absorbed_into_role_memory(self):
+        raw = "先看约分这一步。\n\n【本次关键词】问题：极限、约分；方法：等价无穷小、洛必达法则"
+        clean = tutors.absorb_role_answer("subject", "高数极限学不会", raw)
+        self.assertEqual(clean, "先看约分这一步。")
+        memory = tutors.role_memory_text("subject")
+        self.assertIn("极限", memory)
+        self.assertIn("等价无穷小", memory)
+        self.assertEqual(tutors.role_memory_public("subject")["count"], 1)
+        self.assertEqual(tutors.role_memory_text("career"), "")
+
+    def test_role_answer_without_line_falls_back(self):
+        clean = tutors.absorb_role_answer("subject", "高数极限学不会", "纯文字回答")
+        self.assertEqual(clean, "纯文字回答")
+        self.assertEqual(tutors.role_memory_public("subject")["count"], 1)
+        self.assertIn("极限", tutors.role_memory_text("subject"))
+
+    def test_brief_accepts_custom_tutor_id(self):
+        text = "【简报】极限卡点\n【派给】subject, t1\nsubject：讲概念\nt1：用你的方法讲解"
+        parsed = brief._parse(text, {}, [], ["t1"])
+        self.assertEqual(parsed["roles"], ["subject", "t1"])
+        self.assertEqual(parsed["tasks"]["t1"], "用你的方法讲解")
+        rejected = brief._parse(text, {}, [], [])
+        self.assertEqual(rejected["roles"], ["subject"])
+
+    def test_ask_tutor_receives_brief_and_task(self):
+        tutor = tutors.create_tutor("高数教练", "高等数学", "study-coach")
+        with patch.object(tutors.llm, "chat", side_effect=lambda system, user, **kw: tutors.llm.mock_reply(system, user)) as fake:
+            result = tutors.ask_tutor(
+                tutor["id"], "极限 0/0 型怎么约分", brief="卡点在约分", task="只讲约分那一步",
+                context=[{"id": 5, "text": "约分还慢"}],
+            )
+        system, user = fake.call_args[0][0], fake.call_args[0][1]
+        self.assertIn("【主导师任务】只讲约分那一步", user)
+        self.assertIn("【主导师简报】卡点在约分", user)
+        self.assertIn("#5 约分还慢", user)
+        self.assertIn("【自定义导师设定】", system)
+        self.assertNotIn("【本次关键词】", result["answer"])
 
 
 if __name__ == "__main__":

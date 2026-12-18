@@ -7,7 +7,7 @@ import os
 import re
 from datetime import date
 
-from . import hotness, llm, memory
+from . import hotness, llm, memory, tutors
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROLE_ORDER = {"subject": 1, "career": 2, "psychology": 3}
@@ -91,6 +91,14 @@ def ask_role(
 ) -> str:
     with open(os.path.join(BASE, "skills", f"{role}.md"), encoding="utf-8") as fh:
         system = fh.read()
+    memory = tutors.role_memory_text(role)
+    if memory:
+        system += "\n\n---\n【你在本科目带过的关键词】\n" + memory
+    system += (
+        "\n\n回答要求：先衔接上面出现过的卡点（如果有），但不要假设没有记录的事。"
+        "\n回答最后单独一行输出：【本次关键词】问题：词1、词2；方法：词1、词2"
+        "\n只写 2–5 个关键词（问题主题 / 用到的方法），用顿号分隔；没有就用「无」。"
+    )
     ctx = "\n".join(f"#{e['id']} {e['text'][:80]}" for e in context)
     user = (
         f"【任务】{task or '根据简报回答，只做本职，末尾标注依据。'}\n"
@@ -101,7 +109,11 @@ def ask_role(
     return llm.chat(system, user, api_key=api_key)
 
 
-def aggregate(results: dict[str, str]) -> str:
-    parts = [f"### {ROLE_NAMES[role]}\n{results[role]}" for role in sorted(results, key=lambda r: ROLE_ORDER[r])]
+def aggregate(results: dict[str, str], names: dict[str, str] | None = None) -> str:
+    names = names or {}
+    parts = [
+        f"### {ROLE_NAMES.get(role) or names.get(role) or role}\n{results[role]}"
+        for role in sorted(results, key=lambda r: ROLE_ORDER.get(r, 9))
+    ]
     parts.append("### 主导师说明\n按「学科事实 > 规划建议 > 心理安抚」排序汇总；冲突时以上位为准，不原样堆叠。")
     return "\n\n".join(parts)

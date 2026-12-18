@@ -27,6 +27,11 @@ import threading  # noqa: E402
 RATE_LOCK = threading.Lock()
 
 
+def _tutor_options() -> list[dict]:
+    """给主导师简报用的自定义导师清单（只给 id / 名字 / 领域，不给它的全部关键词）。"""
+    return [{"id": t["id"], "name": t["name"], "domain": t["domain"]} for t in tutors.list_tutors()]
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=WEB, **kwargs)
@@ -107,7 +112,10 @@ class Handler(SimpleHTTPRequestHandler):
             p = profile.load_profile() or {}
             ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"])
             before = llm.usage_snapshot()
-            brief = brief_mod.build(q, p, ctx, api_key=key)
+            options = _tutor_options()
+            names = {t["id"]: t["name"] for t in options}
+            brief = brief_mod.build(q, p, ctx, api_key=key, tutor_options=options)
+            brief["role_names"] = names
             self._sse("brief", brief)
 
             roles = brief["roles"] or router.route(q) or ["subject"]
@@ -115,13 +123,15 @@ class Handler(SimpleHTTPRequestHandler):
 
             def work(role: str) -> None:
                 try:
-                    box.put(
-                        (
-                            "role",
-                            role,
-                            router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx, api_key=key),
-                        )
-                    )
+                    if role in router.ROLE_ORDER:
+                        text = router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx, api_key=key)
+                        text = tutors.absorb_role_answer(role, q, text)
+                    else:
+                        text = tutors.ask_tutor(
+                            role, q, api_key=key, brief=brief["summary"],
+                            task=brief["tasks"].get(role, ""), context=ctx,
+                        )["answer"]
+                    box.put(("role", role, text))
                 except Exception as exc:  # noqa: BLE001
                     box.put(("role_error", role, str(exc)))
 
@@ -156,7 +166,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "salience": s,
                     "context": ctx,
                     "answers": answers,
-                    "summary": router.aggregate(answers) if answers else "",
+                    "summary": router.aggregate(answers, names) if answers else "",
+                    "role_names": names,
                     "entry": entry,
                     "replan": plan_update,
                     "usage": llm.usage_delta(before),
@@ -206,7 +217,16 @@ class Handler(SimpleHTTPRequestHandler):
                 }
             )
         if path == "/api/tutors":
-            return self._json({"tutors": tutors.list_tutors(), "skills": tutors.list_skills()})
+            return self._json(
+                {
+                    "tutors": tutors.list_tutors(),
+                    "skills": tutors.list_skills(),
+                    "roles": [
+                        {**tutors.role_memory_public(role), "name": router.ROLE_NAMES[role]}
+                        for role in tutors.ROLE_IDS
+                    ],
+                }
+            )
         if path == "/api/state":
             meta = plan.load_meta()
             key = self._user_key()
@@ -267,16 +287,28 @@ class Handler(SimpleHTTPRequestHandler):
                 p = profile.load_profile() or {}
                 ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"])
                 before = llm.usage_snapshot()
-                brief = brief_mod.build(q, p, ctx, api_key=key)
+                options = _tutor_options()
+                names = {t["id"]: t["name"] for t in options}
+                brief = brief_mod.build(q, p, ctx, api_key=key, tutor_options=options)
+                brief["role_names"] = names
                 roles = brief["roles"] or router.route(q) or ["subject"]
-                with ThreadPoolExecutor(max_workers=max(1, len(roles))) as pool:
-                    pairs = list(
-                        pool.map(
-                            lambda r: (r, router.ask_role(r, q, brief["summary"], brief["tasks"].get(r, ""), ctx, api_key=key)),
-                            roles,
-                        )
+
+                def answer(role: str):
+                    if role in router.ROLE_ORDER:
+                        return role, router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx, api_key=key)
+                    return role, tutors.ask_tutor(
+                        role, q, api_key=key, brief=brief["summary"],
+                        task=brief["tasks"].get(role, ""), context=ctx,
                     )
-                answers = dict(pairs)
+
+                with ThreadPoolExecutor(max_workers=max(1, len(roles))) as pool:
+                    pairs = list(pool.map(answer, roles))
+                answers = {}
+                for role, result in pairs:
+                    if isinstance(result, dict):
+                        answers[role] = result["answer"]
+                    else:
+                        answers[role] = tutors.absorb_role_answer(role, q, result)
                 c = q_class
                 s = q_sal
                 entry = None
@@ -293,7 +325,8 @@ class Handler(SimpleHTTPRequestHandler):
                         "brief": brief,
                         "context": ctx,
                         "answers": answers,
-                        "summary": router.aggregate(answers),
+                        "summary": router.aggregate(answers, names),
+                        "role_names": names,
                         "entry": entry,
                         "replan": plan_update,
                         "usage": llm.usage_delta(before),

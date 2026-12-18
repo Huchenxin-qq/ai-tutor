@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -144,6 +145,21 @@ def mock_reply(system: str, user: str) -> str:
             "【观察】最近的提问仍集中在极限与考研方向，和原计划假设一致。\n"
             "【调整】维持主线；本周练习缩到 20–25 分钟一个单元，优先处理约分与等价无穷小判定。\n"
             "【下次检查】新问题是否还卡在同一处，自评是否从「不会」升到「半懂」。"
+        )
+    if "主导师（综合简报与派活）" in system:
+        match = re.search(r"^- (t\d+)：(.+?)（", user, re.M)
+        if match and "可派给的自定义导师" in user:
+            tid = match.group(1)
+            return (
+                "【简报】目标：考研；卡点：极限相关概念；约束：每周 6–10 小时。\n"
+                f"【派给】subject, {tid}\n"
+                "subject：只讲概念与方法，不做心理判断。\n"
+                f"{tid}：按你的 skill 讲清一个最小步骤，并标注依据。"
+            )
+        return (
+            "【简报】目标：考研；卡点：概念；约束：时间少。\n"
+            "【派给】subject\n"
+            "subject：只讲概念与方法，不做心理判断。"
         )
     if "计划引擎" in system:
         return (

@@ -1,7 +1,7 @@
 const state = {
   questions: [], profile: null, plan: null, mastery: [], mock: true,
   model: "deepseek-chat", rating: "半懂",
-  tutors: [], tutorSkills: [], activeTutor: null,
+  tutors: [], tutorSkills: [], activeTutor: null, roleMemory: [],
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -369,6 +369,12 @@ function renderTimeline(plan, checkins) {
   });
 }
 
+function roleMeta(role, data) {
+  if (ROLE_META[role]) return ROLE_META[role];
+  const names = (data && (data.role_names || (data.brief && data.brief.role_names))) || {};
+  return { name: names[role] || role, icon: "✦", cls: "subject" };
+}
+
 function renderChat(data) {
   const root = $("#chat-result");
   root.innerHTML = "";
@@ -397,7 +403,7 @@ function renderChat(data) {
   const chips = document.createElement("div");
   chips.className = "chips";
   data.roles.forEach((role, i) => {
-    const meta = ROLE_META[role] || { name: role, icon: "•", cls: "subject" };
+    const meta = roleMeta(role, data);
     const chip = document.createElement("span");
     chip.className = "chip";
     chip.textContent = `0${i + 1} · ${meta.name}`;
@@ -406,13 +412,13 @@ function renderChat(data) {
   root.appendChild(chips);
 
   Object.entries(data.answers).forEach(([role, text], i) => {
-    const meta = ROLE_META[role] || { name: role, icon: "•", cls: "subject" };
+    const meta = roleMeta(role, data);
     const block = document.createElement("div");
     block.className = "role-block " + meta.cls;
 
     const head = document.createElement("div");
     head.className = "role-head";
-    head.innerHTML = `<span class="role-icon">${meta.icon}</span><h3>${meta.name}</h3><span class="role-idx">0${i + 1}</span>`;
+    head.innerHTML = `<span class="role-icon">${meta.icon}</span><h3>${esc(meta.name)}</h3><span class="role-idx">0${i + 1}</span>`;
     block.appendChild(head);
     const task = data.brief && data.brief.tasks ? data.brief.tasks[role] : "";
     if (task) {
@@ -826,6 +832,7 @@ async function loadTutors() {
     const data = await api("/api/tutors");
     state.tutors = data.tutors || [];
     state.tutorSkills = data.skills || [];
+    state.roleMemory = data.roles || [];
     const sel = $("#tutor-skill");
     if (sel && !sel.options.length) {
       sel.innerHTML = state.tutorSkills.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
@@ -841,11 +848,7 @@ async function loadTutors() {
 function renderTutors() {
   const box = $("#tutor-list");
   if (!box) return;
-  if (!state.tutors.length) {
-    box.innerHTML = '<p class="hint">还没有导师。在下面新建一个，选一份 skill 就行。</p>';
-    return;
-  }
-  box.innerHTML = state.tutors.map((t) => {
+  const cards = state.tutors.map((t) => {
     const kws = t.keywords.slice(0, 10).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("")
       || '<span class="hint">还没有关键词</span>';
     const methods = t.methods.slice(0, 6).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("");
@@ -860,6 +863,15 @@ function renderTutors() {
       </div>
     </div>`;
   }).join("");
+  const builtin = (state.roleMemory || []).filter((r) => r.count > 0);
+  const extra = builtin.length
+    ? '<div class="tutor-card"><h3>内置下级导师记住的关键词</h3>' + builtin.map((r) =>
+        `<p class="meta">${esc(r.name)} · 已带 ${r.count} 题</p><div class="chips">` +
+        r.keywords.slice(0, 8).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("") + "</div>" +
+        (r.methods.length ? '<p class="meta">用过的方法</p><div class="chips">' + r.methods.slice(0, 6).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("") + "</div>" : "")
+      ).join("") + "</div>"
+    : "";
+  box.innerHTML = (cards || '<p class="hint">还没有自定义导师。在下面新建一个，选一份 skill 就行。</p>') + extra;
   box.querySelectorAll(".tutor-pick").forEach((btn) => btn.addEventListener("click", () => {
     state.activeTutor = btn.dataset.id;
     renderTutors();

@@ -27,10 +27,11 @@ def _fallback(question: str, profile: dict, entries: list[dict]) -> dict:
     return {"summary": summary, "roles": roles, "tasks": tasks, "source": "fallback"}
 
 
-def _parse(text: str, profile: dict, entries: list[dict]) -> dict | None:
+def _parse(text: str, profile: dict, entries: list[dict], allowed_roles: list[str] | None = None) -> dict | None:
     summary = ""
     roles: list[str] = []
     tasks: dict[str, str] = {}
+    allowed = set(router.ROLE_ORDER) | set(allowed_roles or [])
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("【简报】"):
@@ -38,13 +39,13 @@ def _parse(text: str, profile: dict, entries: list[dict]) -> dict | None:
             continue
         if line.startswith("【派给】"):
             raw = line[len("【派给】"):].strip()
-            roles = [r for r in re.split(r"[,，、\s]+", raw) if r in router.ROLE_ORDER]
+            roles = [r for r in re.split(r"[,，、\s]+", raw) if r in allowed]
             continue
         sep = "：" if "：" in line else (":" if ":" in line else "")
         if sep:
             key, _, value = line.partition(sep)
             key = key.strip()
-            if key in router.ROLE_ORDER and value.strip():
+            if key in allowed and value.strip():
                 tasks[key] = value.strip()
 
     if not summary:
@@ -56,9 +57,16 @@ def _parse(text: str, profile: dict, entries: list[dict]) -> dict | None:
     return {"summary": summary, "roles": roles, "tasks": tasks, "source": "model"}
 
 
-def build(question: str, profile: dict, entries: list[dict], api_key: str | None = None) -> dict:
+def build(
+    question: str,
+    profile: dict,
+    entries: list[dict],
+    api_key: str | None = None,
+    tutor_options: list[dict] | None = None,
+) -> dict:
     with open(os.path.join(BASE, "skills", "brief.md"), encoding="utf-8") as fh:
         system = fh.read()
+    tutor_options = tutor_options or []
     slim = [
         {"id": e["id"], "date": e["date"], "type": e["type"], "tags": e["tags"], "text": e["text"][:120]}
         for e in entries
@@ -67,8 +75,12 @@ def build(question: str, profile: dict, entries: list[dict], api_key: str | None
         f"用户问题：{question}\n\n画像：\n{json.dumps(profile, ensure_ascii=False)}\n\n"
         f"可用经历：\n{json.dumps(slim, ensure_ascii=False)}"
     )
+    if tutor_options:
+        user += "\n\n可派给的自定义导师（id：名字（领域），只在问题与领域相关时才派）：\n" + "\n".join(
+            f"- {t['id']}：{t['name']}（{t.get('domain', '')}）" for t in tutor_options
+        )
     try:
         text = llm.chat(system, user, temperature=0.2, max_tokens=900, api_key=api_key)
-        return _parse(text, profile, entries) or _fallback(question, profile, entries)
+        return _parse(text, profile, entries, [t["id"] for t in tutor_options]) or _fallback(question, profile, entries)
     except Exception:  # noqa: BLE001
         return _fallback(question, profile, entries)

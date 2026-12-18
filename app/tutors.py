@@ -201,7 +201,87 @@ def fallback_keywords(question: str) -> list[str]:
     return _clean_words(rule["tags"][:4]) if rule else []
 
 
-def ask_tutor(tutor_id: str, question: str, api_key: str | None = None) -> dict:
+ROLE_IDS = ("subject", "career", "psychology")
+ROLE_MEMORY = os.path.join(DATA, "role_memory.json")
+
+
+def _load_role_memory() -> dict:
+    if not os.path.exists(ROLE_MEMORY):
+        return {}
+    try:
+        with open(ROLE_MEMORY, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_role_memory(data: dict) -> None:
+    os.makedirs(DATA, exist_ok=True)
+    tmp = ROLE_MEMORY + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, ROLE_MEMORY)
+
+
+def _bump(record: dict, q_words: list[str], methods: list[str]) -> None:
+    for word in q_words:
+        record.setdefault("keywords", {})[word] = record["keywords"].get(word, 0) + 1
+    for word in methods:
+        record.setdefault("methods", {})[word] = record["methods"].get(word, 0) + 1
+    for field in ("keywords", "methods"):
+        items = sorted(record.get(field, {}).items(), key=lambda kv: (-kv[1], kv[0]))[:MAX_KEYWORDS]
+        record[field] = dict(items)
+    record["count"] = record.get("count", 0) + 1
+    record.setdefault("recent", []).append(
+        {"date": date.today().isoformat(), "question": q_words, "methods": methods}
+    )
+    record["recent"] = record["recent"][-20:]
+
+
+def role_memory_text(role: str) -> str:
+    """内置下级导师（学科/职业/心理）自己的关键词记忆，喂进它的系统提示词。"""
+    record = _load_role_memory().get(role) or {}
+    if not record.get("keywords") and not record.get("methods"):
+        return ""
+    return (
+        "问题关键词：" + _top(record.get("keywords", {})) + "\n"
+        "用过的学习方法：" + _top(record.get("methods", {})) + "\n"
+    )
+
+
+def role_memory_public(role: str) -> dict:
+    record = _load_role_memory().get(role) or {}
+    return {
+        "role": role,
+        "count": record.get("count", 0),
+        "keywords": _counts_to_list(record.get("keywords", {})),
+        "methods": _counts_to_list(record.get("methods", {})),
+    }
+
+
+def absorb_role_answer(role: str, question: str, text: str) -> str:
+    """内置下级导师的回答：取【本次关键词】行写入它的记忆，返回去掉该行的正文。"""
+    q_words, methods, clean = parse_keywords(text)
+    if not q_words and not methods:
+        q_words = fallback_keywords(question)
+    if q_words or methods:
+        with lock.file_lock(ROLE_MEMORY + ".lock"):
+            data = _load_role_memory()
+            record = data.setdefault(role, {"keywords": {}, "methods": {}, "count": 0, "recent": []})
+            _bump(record, q_words, methods)
+            _write_role_memory(data)
+    return clean
+
+
+def ask_tutor(
+    tutor_id: str,
+    question: str,
+    api_key: str | None = None,
+    brief: str = "",
+    task: str = "",
+    context: list[dict] | None = None,
+) -> dict:
     tutors = _load()
     tutor = next((t for t in tutors if t.get("id") == tutor_id), None)
     if not tutor:
@@ -209,7 +289,16 @@ def ask_tutor(tutor_id: str, question: str, api_key: str | None = None) -> dict:
     question = (question or "").strip()
     if len(question) < 2:
         raise ValueError("问题太短")
-    raw = llm.chat(system_prompt(tutor), question, temperature=0.5, max_tokens=1800, api_key=api_key)
+    user = question
+    if brief or task or context:
+        ctx = "\n".join(f"#{e.get('id')} {str(e.get('text', ''))[:80]}" for e in (context or []))
+        user = (
+            f"【主导师任务】{task or '根据简报回答，只做本职。'}\n"
+            f"【主导师简报】{brief}\n"
+            f"【可用经历】\n{ctx or '（无）'}\n"
+            f"【用户问题】{question}"
+        )
+    raw = llm.chat(system_prompt(tutor), user, temperature=0.5, max_tokens=1800, api_key=api_key)
     q_words, methods, answer = parse_keywords(raw)
     if not q_words:
         q_words = fallback_keywords(question)
@@ -219,17 +308,6 @@ def ask_tutor(tutor_id: str, question: str, api_key: str | None = None) -> dict:
         tutor = next((t for t in tutors if t.get("id") == tutor_id), None)
         if not tutor:
             raise ValueError("导师不存在")
-        for word in q_words:
-            tutor.setdefault("keywords", {})[word] = tutor["keywords"].get(word, 0) + 1
-        for word in methods:
-            tutor.setdefault("methods", {})[word] = tutor["methods"].get(word, 0) + 1
-        for field in ("keywords", "methods"):
-            items = sorted(tutor.get(field, {}).items(), key=lambda kv: (-kv[1], kv[0]))[:MAX_KEYWORDS]
-            tutor[field] = dict(items)
-        tutor["count"] = tutor.get("count", 0) + 1
-        tutor.setdefault("recent", []).append(
-            {"date": date.today().isoformat(), "question": q_words, "methods": methods}
-        )
-        tutor["recent"] = tutor["recent"][-20:]
+        _bump(tutor, q_words, methods)
         _write(tutors)
     return {"tutor": public(tutor), "answer": answer, "keywords": q_words, "methods": methods}
