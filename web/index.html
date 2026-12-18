@@ -1,11 +1,11 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 个人学习导师</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232f5d50'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='serif'>导</text></svg>">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
   <header class="topbar">
@@ -127,6 +127,10 @@
         <p>不用打卡。把现在的情况写下来：目标变了、时间变少、卡在哪、最近在担心什么。保存后更新记忆库与画像，并可顺带重排计划。</p>
       </div>
       <textarea id="note-text" rows="5" placeholder="例如：这周把极限定义看完了，ε-δ 还是没感觉；另外目标院校缩到两所了"></textarea>
+      <div class="row attach-row">
+        <input type="file" id="note-file" multiple accept=".txt,.md,.csv,.json,.docx,.pptx,.xlsx,.pdf,.png,.jpg,.jpeg,.webp">
+        <span id="note-file-msg" class="msg">可选：上传文档/图片（PDF / Word / PPT / Excel / txt / md / 图片），自动提取文字填进输入框，可再编辑</span>
+      </div>
       <div class="row">
         <select id="note-sensitivity">
           <option value="normal">普通</option>
@@ -174,6 +178,13 @@
       <div class="card tutor-form">
         <p class="section-title">向导师提问</p>
         <textarea id="tutor-question" rows="3" placeholder="点上面某张导师卡片上的「向 TA 提问」选中导师，再写你的问题…"></textarea>
+        <div class="row attach-row">
+          <label class="check"><input type="file" id="tutor-images" multiple accept="image/png,image/jpeg,image/webp,image/gif"> 图片（识图）</label>
+          <label class="check"><input type="file" id="tutor-files" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.json,.epub,.mobi"> 文档（文件解析）</label>
+          <label class="check"><input type="checkbox" id="tutor-rich"> 文档带图表时做图文解析（更贵）</label>
+        </div>
+        <div id="tutor-attach-list" class="chips"></div>
+        <p class="msg" id="tutor-caps-msg"></p>
         <div class="actions">
           <button id="ask-tutor" class="primary">提问</button>
           <span id="tutor-ask-msg" class="msg">回答后只保存关键词与方法，不保存问题原文</span>
@@ -185,6 +196,6 @@
 
   <script src="plugins/voice-input.js?v=1"></script>
   <div id="toast-wrap" class="toast-wrap"></div>
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>

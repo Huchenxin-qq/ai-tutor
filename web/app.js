@@ -2,6 +2,7 @@ const state = {
   questions: [], profile: null, plan: null, mastery: [], mock: true,
   model: "deepseek-chat", rating: "半懂",
   tutors: [], tutorSkills: [], activeTutor: null, roleMemory: [], personas: [],
+  caps: null, noteFiles: [], tutorImages: [], tutorFiles: [],
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -49,6 +50,79 @@ function askConfirm(message) {
     document.body.appendChild(overlay);
     ok.focus();
   });
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || "");
+      resolve(s.includes(",") ? s.slice(s.indexOf(",") + 1) : s);
+    };
+    reader.onerror = () => reject(new Error("读取文件失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function extractNoteFiles(fileList) {
+  const msg = $("#note-file-msg");
+  const ta = $("#note-text");
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  for (const f of files) {
+    if (f.size > 20 * 1024 * 1024) {
+      msg.className = "msg error";
+      msg.textContent = `《${f.name}》超过 20MB，换小一点的文件`;
+      continue;
+    }
+    msg.className = "msg";
+    msg.textContent = `正在识别《${f.name}》…`;
+    try {
+      const b64 = await fileToBase64(f);
+      const res = await api("/api/extract", { name: f.name, data: b64 });
+      const block = `【文档：${res.name}】\n${res.text}`;
+      ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n\n" : "") + block;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      const how = res.method === "ocr" ? "OCR" : res.method === "mock" ? "mock 示例" : "本地解析";
+      msg.textContent = `已提取《${res.name}》${res.chars} 字（${how}）${res.truncated ? "，过长已截断" : ""}，已填入输入框，可再编辑后保存`;
+    } catch (err) {
+      msg.className = "msg error";
+      msg.textContent = `《${f.name}》识别失败：${err.message}`;
+    }
+  }
+}
+
+function renderTutorAttachments() {
+  const box = $("#tutor-attach-list");
+  if (!box) return;
+  const items = [
+    ...state.tutorImages.map((f, i) => ({ kind: "image", f, i })),
+    ...state.tutorFiles.map((f, i) => ({ kind: "file", f, i })),
+  ];
+  box.innerHTML = items.map((it) =>
+    `<span class="chip attach-chip" data-kind="${it.kind}" data-i="${it.i}" title="点击移除">${it.kind === "image" ? "🖼 " : "📄 "}${esc(it.f.name)} ×</span>`
+  ).join("");
+  box.querySelectorAll(".attach-chip").forEach((el) => {
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.i);
+      if (el.dataset.kind === "image") state.tutorImages.splice(i, 1);
+      else state.tutorFiles.splice(i, 1);
+      renderTutorAttachments();
+    });
+  });
+}
+
+function renderTutorCaps() {
+  const el = $("#tutor-caps-msg");
+  if (!el) return;
+  const c = state.caps || {};
+  if (state.mock) {
+    el.textContent = "当前是 mock 模式：图片/文档只做演示，不真正识别；配上 Key 后按 API 能力启用。";
+  } else if (c.deepseek) {
+    el.textContent = "当前 API：DeepSeek 官方接口 —— 支持图片识图（deepseek-flash）与文档文件解析（PDF/Word/PPT/Excel/txt/图片，按页计费）；文档带图表时勾「图文解析」。";
+  } else {
+    el.textContent = "当前 API 非 DeepSeek 官方接口：图片取决于模型是否支持视觉；文档只做本地文字提取（txt/md/docx/pptx/xlsx），PDF 请转成 Word/txt 或换 DeepSeek 官方 API。";
+  }
 }
 
 const LABELS = {
@@ -1033,6 +1107,13 @@ $("#fetch-skill").addEventListener("click", async () => {
 function renderTutorResult(data) {
   let html = `<div class="card brief"><p class="section-title">${esc(data.tutor.name)} 的回答</p><div class="md">${mdToHtml(data.answer)}</div></div>`;
   html += `<p class="msg">这次记住的关键词：问题 ${data.keywords.map(esc).join("、") || "无"}${data.methods.length ? "；方法 " + data.methods.map(esc).join("、") : ""}</p>`;
+  const att = data.attachments || {};
+  if ((att.images && att.images.length) || (att.files && att.files.length)) {
+    const bits = [];
+    if (att.images && att.images.length) bits.push("图片 " + att.images.map(esc).join("、"));
+    if (att.files && att.files.length) bits.push("文档 " + att.files.map(esc).join("、"));
+    html += `<p class="msg">随附材料：${bits.join("；")}</p>`;
+  }
   html += `<p class="section-title">${esc(data.tutor.name)} 现在记住的</p><div class="chips">` +
     data.tutor.keywords.slice(0, 14).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("") + "</div>";
   if (data.tutor.methods.length) {
@@ -1043,14 +1124,14 @@ function renderTutorResult(data) {
   renderTutors();
 }
 
-async function tutorAskStream(tutorId, question, onDelta) {
+async function tutorAskStream(tutorId, question, onDelta, extra) {
   const headers = { "Content-Type": "application/json" };
   const saved = localStorage.getItem("accessCode");
   if (saved) headers["X-Access-Code"] = saved;
   const userKey = localStorage.getItem("llmKey");
   if (userKey) headers["X-LLM-Key"] = userKey;
   const res = await fetch("/api/tutor_ask_stream", {
-    method: "POST", headers, body: JSON.stringify({ id: tutorId, question }),
+    method: "POST", headers, body: JSON.stringify({ id: tutorId, question, ...(extra || {}) }),
   });
   if (!res.ok || !res.body) throw new Error("流式接口不可用");
   const reader = res.body.getReader();
@@ -1078,6 +1159,34 @@ async function tutorAskStream(tutorId, question, onDelta) {
   return result;
 }
 
+$("#note-file").addEventListener("change", async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  await extractNoteFiles(files);
+});
+
+$("#tutor-images").addEventListener("change", (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  for (const f of files) {
+    if (state.tutorImages.length >= 4) { toast("最多附带 4 张图片", "error"); break; }
+    if (f.size > 8 * 1024 * 1024) { toast(`《${f.name}》超过 8MB，换小一点的图片`, "error"); continue; }
+    state.tutorImages.push(f);
+  }
+  renderTutorAttachments();
+});
+
+$("#tutor-files").addEventListener("change", (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  for (const f of files) {
+    if (state.tutorFiles.length >= 3) { toast("最多附带 3 个文档", "error"); break; }
+    if (f.size > 20 * 1024 * 1024) { toast(`《${f.name}》超过 20MB，换小一点的文档`, "error"); continue; }
+    state.tutorFiles.push(f);
+  }
+  renderTutorAttachments();
+});
+
 $("#ask-tutor").addEventListener("click", async () => {
   const msg = $("#tutor-ask-msg");
   const q = $("#tutor-question").value.trim();
@@ -1097,6 +1206,9 @@ $("#ask-tutor").addEventListener("click", async () => {
     btn.textContent = "思考中…";
     msg.className = "msg";
     msg.textContent = "";
+    const attPayload = { images: [], files: [], rich_layout: $("#tutor-rich").checked };
+    for (const f of state.tutorImages) attPayload.images.push({ name: f.name, data: await fileToBase64(f) });
+    for (const f of state.tutorFiles) attPayload.files.push({ name: f.name, data: await fileToBase64(f) });
     const cur = state.tutors.find((t) => t.id === state.activeTutor);
     $("#tutor-result").innerHTML = `<div class="card brief"><p class="section-title">${esc(cur ? cur.name : "导师")} 的回答</p><div class="md" id="tutor-answer-md"></div></div>`;
     let data;
@@ -1104,12 +1216,15 @@ $("#ask-tutor").addEventListener("click", async () => {
       data = await tutorAskStream(state.activeTutor, q, (textSoFar) => {
         const md = $("#tutor-answer-md");
         if (md) md.innerHTML = mdToHtml(textSoFar);
-      });
+      }, attPayload);
     } catch (streamErr) {
-      data = await api("/api/tutor_ask", { id: state.activeTutor, question: q });
+      data = await api("/api/tutor_ask", { id: state.activeTutor, question: q, ...attPayload });
     }
     renderTutorResult(data);
     $("#tutor-question").value = "";
+    state.tutorImages = [];
+    state.tutorFiles = [];
+    renderTutorAttachments();
   } catch (err) {
     msg.className = "msg error";
     msg.textContent = err.message;
@@ -1128,6 +1243,8 @@ $("#ask-tutor").addEventListener("click", async () => {
     state.mastery = data.mastery || [];
     state.mock = data.mock;
     state.model = data.model;
+    state.caps = data.caps || null;
+    renderTutorCaps();
     $("#user-key").value = localStorage.getItem("llmKey") || "";
     renderStatus();
     renderQuiz();

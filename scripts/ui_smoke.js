@@ -96,12 +96,22 @@ async function main() {
   const cdp = await connect(target.webSocketDebuggerUrl, onEvent);
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
+  await cdp.send("DOM.enable");
   await cdp.send("Log.enable");
   await cdp.send("Network.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await cdp.send("Page.navigate", { url: BASE + "/" });
   await waitFor(cdp, `document.querySelectorAll(".steps button[data-tab]").length >= 8`);
   await sleep(800);
+
+  async function setFiles(selector, files) {
+    const doc = await cdp.send("DOM.getDocument", { depth: 1 });
+    const node = await cdp.send("DOM.querySelector", { nodeId: doc.root.nodeId, selector });
+    if (!node.nodeId) throw new Error("找不到文件输入框：" + selector);
+    await cdp.send("DOM.setFileInputFiles", { nodeId: node.nodeId, files });
+    // CDP 设置文件不一定会触发 change，补发一次让页面自己的 handler 跑起来
+    await evaluate(cdp, `document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new Event("change", { bubbles: true }))`);
+  }
 
   const results = [];
   async function step(name, fn) {
@@ -190,6 +200,32 @@ async function main() {
     await waitFor(cdp, `document.querySelector("#tutor-result .card") && document.querySelector("#tutor-result").textContent.includes("这次记住的关键词")`, 30000);
     const disabled = await evaluate(cdp, `document.querySelector("#ask-tutor").disabled`);
     if (disabled) throw new Error("导师提问按钮没恢复可点");
+  });
+
+  await step("上传附件：补充信息取文 + 导师识图/文档", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ai-tutor-ui-"));
+    const txtPath = path.join(tmp, "笔记.txt");
+    fs.writeFileSync(txtPath, "极限定义没看懂，约分总出错", "utf8");
+    const pngPath = path.join(__dirname, "..", "docs", "assets", "quiz.png");
+    await evaluate(cdp, `document.querySelector('.steps button[data-tab="note"]').click()`);
+    await sleep(350);
+    await setFiles("#note-file", [txtPath]);
+    await waitFor(cdp, `document.querySelector("#note-text").value.includes("【文档：笔记.txt】")`, 20000);
+    const noteVal = await evaluate(cdp, `document.querySelector("#note-text").value`);
+    if (!noteVal.includes("极限定义没看懂")) throw new Error("补充信息没有取到文档文字");
+    await evaluate(cdp, `document.querySelector('.steps button[data-tab="tutors"]').click()`);
+    await waitFor(cdp, `document.querySelectorAll(".tutor-card").length > 0`, 15000);
+    await setFiles("#tutor-images", [pngPath]);
+    await setFiles("#tutor-files", [txtPath]);
+    await waitFor(cdp, `document.querySelectorAll("#tutor-attach-list .attach-chip").length >= 2`, 10000);
+    await evaluate(cdp, `document.querySelector(".tutor-pick").click()`);
+    await evaluate(
+      cdp,
+      `(() => { const q = document.querySelector("#tutor-question"); q.value = "帮我看看这张图和这份笔记"; q.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("#ask-tutor").click(); return true; })()`
+    );
+    await waitFor(cdp, `document.querySelector("#tutor-result").textContent.includes("随附材料")`, 30000);
+    const res = await evaluate(cdp, `document.querySelector("#tutor-result").textContent`);
+    if (!res.includes("quiz.png") || !res.includes("笔记.txt")) throw new Error("导师结果没有显示附件名：" + res.slice(0, 120));
   });
 
   await step("自定义确认框 + toast", async () => {

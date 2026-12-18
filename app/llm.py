@@ -60,12 +60,21 @@ def _server_key() -> str | None:
     return os.environ.get("LLM_API_KEY")
 
 
+def _messages(system: str, user: str, attachments: list[dict] | None = None) -> list[dict]:
+    """构造 messages；有图片/文件附件时 user content 用 OpenAI 兼容的块数组。"""
+    content: object = user
+    if attachments:
+        content = [{"type": "text", "text": user}, *attachments]
+    return [{"role": "system", "content": system}, {"role": "user", "content": content}]
+
+
 def chat(
     system: str,
     user: str,
     temperature: float = 0.6,
     max_tokens: int = 3000,
     api_key: str | None = None,
+    attachments: list[dict] | None = None,
 ) -> str:
     """调用模型；推理模型的 reasoning 也计入 max_tokens，正文为空时自动加倍重试一次。"""
     key = api_key or _server_key()
@@ -76,10 +85,7 @@ def chat(
     for attempt in range(2):
         payload = {
             "model": model_name(),
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
+            "messages": _messages(system, user, attachments),
             "temperature": temperature,
             "max_tokens": budget,
             "stream": False,
@@ -142,6 +148,7 @@ def chat_stream(
     temperature: float = 0.6,
     max_tokens: int = 3000,
     api_key: str | None = None,
+    attachments: list[dict] | None = None,
 ):
     """流式调用：逐段 yield 正文；mock 也按小段 yield。
 
@@ -157,10 +164,7 @@ def chat_stream(
 
     payload = {
         "model": model_name(),
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
+        "messages": _messages(system, user, attachments),
         "temperature": temperature,
         "max_tokens": max_tokens,
         "stream": True,
@@ -208,6 +212,12 @@ def chat_stream(
 
 
 def mock_reply(system: str, user: str) -> str:
+    if "【随附材料】" in user:
+        return (
+            "（mock 导师）已收到随附的图片/文档；真实模型会结合材料内容作答，这里给 mock 示例："
+            "先复述材料里的关键信息 → 给一个最小步骤 → 留一道自测。\n\n"
+            "【本次关键词】问题：图文材料、关键条件；方法：先复述再拆步"
+        )
     if "【自定义导师设定】" in system:
         tone = ""
         if "【性格：傲娇】" in system:

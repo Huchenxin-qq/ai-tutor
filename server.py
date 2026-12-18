@@ -16,7 +16,7 @@ from queue import Queue
 from threading import Thread
 from urllib.parse import urlparse
 
-from app import brief as brief_mod
+from app import attachments, brief as brief_mod
 from app import classify, hotness, llm, mastery, memory, plan, profile, router, salience, skills_fetch, tutors
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +91,8 @@ class Handler(SimpleHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         if not length:
             return {}
+        if length > 32 * 1024 * 1024:
+            raise ValueError("请求体太大（上限约 32MB）；请减少附件或换小一点的文件")
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
     def _user_key(self):
@@ -284,8 +286,14 @@ class Handler(SimpleHTTPRequestHandler):
         key = self._user_key()
         try:
             system, user = tutors.tutor_prompt(tutor_id, question)
-        except ValueError as exc:
+            att = attachments.prepare(
+                data.get("images") or [], data.get("files") or [], api_key=key,
+                rich=bool(data.get("rich_layout")), mock=not llm.live_ready(key),
+            )
+        except (ValueError, RuntimeError) as exc:
             return self._json({"error": str(exc)}, 400)
+        if att["extra_text"]:
+            user += att["extra_text"]
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
@@ -295,15 +303,20 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             before = llm.usage_snapshot()
             full = ""
-            for delta in llm.chat_stream(system, user, temperature=0.5, max_tokens=2200, api_key=key):
+            for delta in llm.chat_stream(
+                system, user, temperature=0.5, max_tokens=2200, api_key=key, attachments=att["parts"]
+            ):
                 if delta:
                     full += delta
                     self._sse("delta", {"text": delta})
             if not full.strip():
-                full = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=key)
+                full = llm.chat(
+                    system, user, temperature=0.5, max_tokens=2200, api_key=key, attachments=att["parts"]
+                )
                 self._sse("delta", {"text": full})
             result = tutors.finish_tutor_answer(tutor_id, question, full)
             result["usage"] = llm.usage_delta(before)
+            result["attachments"] = {"images": att["images"], "files": att["files"]}
             self._sse("done", result)
         except Exception as exc:  # noqa: BLE001
             try:
@@ -387,6 +400,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "entries": len(memory.all_entries()),
                     "mock": not llm.live_ready(key),
                     "model": llm.model_name(),
+                    "caps": attachments.capabilities(key),
                 }
             )
         return super().do_GET()
@@ -484,6 +498,16 @@ class Handler(SimpleHTTPRequestHandler):
                 }
                 _cache_put(cache_key, payload)
                 return self._json(payload)
+            if path == "/api/extract":
+                key = self._user_key()
+                name = str(data.get("name") or "文档")[:120]
+                try:
+                    out = attachments.extract_for_note(
+                        name, data.get("data") or "", api_key=key, mock=not llm.live_ready(key)
+                    )
+                except (ValueError, RuntimeError) as exc:
+                    return self._json({"error": str(exc)}, 400)
+                return self._json(out)
             if path == "/api/note":
                 text = (data.get("text") or "").strip()
                 if len(text) < 4:
@@ -577,10 +601,19 @@ class Handler(SimpleHTTPRequestHandler):
                 question = (data.get("question") or "").strip()
                 if not question:
                     return self._json({"error": "问题不能为空"}, 400)
+                key = self._user_key()
                 try:
-                    result = tutors.ask_tutor(str(data.get("id") or ""), question, api_key=self._user_key())
-                except ValueError as exc:
+                    att = attachments.prepare(
+                        data.get("images") or [], data.get("files") or [], api_key=key,
+                        rich=bool(data.get("rich_layout")), mock=not llm.live_ready(key),
+                    )
+                    result = tutors.ask_tutor(
+                        str(data.get("id") or ""), question, api_key=key,
+                        attachments=att["parts"], extra_text=att["extra_text"],
+                    )
+                except (ValueError, RuntimeError) as exc:
                     return self._json({"error": str(exc)}, 400)
+                result["attachments"] = {"images": att["images"], "files": att["files"]}
                 return self._json(result)
             if path == "/api/checkin":
                 subject = data.get("subject") or "其他"

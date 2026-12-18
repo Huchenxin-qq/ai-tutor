@@ -365,7 +365,13 @@ def ask_tutor(
     brief: str = "",
     task: str = "",
     context: list[dict] | None = None,
+    attachments: list[dict] | None = None,
+    extra_text: str = "",
 ) -> dict:
     system, user = tutor_prompt(tutor_id, question, brief, task, context)
-    raw = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=api_key)
+    if extra_text:
+        user += extra_text
+    raw = llm.chat(
+        system, user, temperature=0.5, max_tokens=2200, api_key=api_key, attachments=attachments
+    )
     return finish_tutor_answer(tutor_id, question, raw)

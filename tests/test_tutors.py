@@ -78,6 +78,17 @@ class TutorsTest(TempData):
         self.assertIn("等价无穷小", prompt)
         self.assertIn("高数教练", prompt)
 
+    def test_ask_with_attachments_and_extra_text(self):
+        tutor = tutors.create_tutor("高数教练", "高等数学", "study-coach")
+        parts = [{"type": "image_url", "image_url": {"url": "data:image/png;base64,xx"}}]
+        with patch.object(tutors.llm, "chat", return_value="看清了。\n\n【本次关键词】问题：图像；方法：读图") as fake:
+            result = tutors.ask_tutor(
+                tutor["id"], "看看这张图", attachments=parts, extra_text="\n\n【随附材料】图片：图.png"
+            )
+        self.assertEqual(fake.call_args.kwargs.get("attachments"), parts)
+        self.assertIn("【随附材料】", fake.call_args.args[1])
+        self.assertEqual(result["answer"], "看清了。")
+
     def test_parse_and_fallback(self):
         words, methods, body = tutors.parse_keywords("正文\n\n【本次关键词】问题：极限、导数；方法：洛必达法则、泰勒展开")
         self.assertEqual(words, ["极限", "导数"])
