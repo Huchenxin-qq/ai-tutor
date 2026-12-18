@@ -189,10 +189,23 @@ class Handler(SimpleHTTPRequestHandler):
                             box.put(("delta", role, full))
                         text = tutors.absorb_role_answer(role, q, full)
                     else:
-                        text = tutors.ask_tutor(
-                            role, q, api_key=key, brief=brief["summary"],
-                            task=brief["tasks"].get(role, ""), context=role_ctx,
-                        )["answer"]
+                        system, user = tutors.tutor_prompt(
+                            role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx
+                        )
+                        full = ""
+                        try:
+                            for delta in llm.chat_stream(system, user, temperature=0.5, max_tokens=2200, api_key=key):
+                                if delta:
+                                    full += delta
+                                    box.put(("delta", role, delta))
+                        except Exception:  # noqa: BLE001
+                            if not full:
+                                full = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=key)
+                                box.put(("delta", role, full))
+                        if not full.strip():
+                            full = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=key)
+                            box.put(("delta", role, full))
+                        text = tutors.finish_tutor_answer(role, q, full)["answer"]
                     box.put(("role", role, text))
                 except Exception as exc:  # noqa: BLE001
                     box.put(("role_error", role, str(exc)))
@@ -259,6 +272,42 @@ class Handler(SimpleHTTPRequestHandler):
             return {"text": text, **meta}
         except Exception as exc:  # noqa: BLE001
             return {"error": str(exc)}
+
+    def _tutor_ask_stream(self, data):
+        """导师页的逐 token 流式提问：delta 事件 + done 事件（含关键词与记忆更新）。"""
+        tutor_id = str(data.get("id") or "")
+        question = (data.get("question") or "").strip()
+        if not question:
+            return self._json({"error": "问题不能为空"}, 400)
+        key = self._user_key()
+        try:
+            system, user = tutors.tutor_prompt(tutor_id, question)
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, 400)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        try:
+            before = llm.usage_snapshot()
+            full = ""
+            for delta in llm.chat_stream(system, user, temperature=0.5, max_tokens=2200, api_key=key):
+                if delta:
+                    full += delta
+                    self._sse("delta", {"text": delta})
+            if not full.strip():
+                full = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=key)
+                self._sse("delta", {"text": full})
+            result = tutors.finish_tutor_answer(tutor_id, question, full)
+            result["usage"] = llm.usage_delta(before)
+            self._sse("done", result)
+        except Exception as exc:  # noqa: BLE001
+            try:
+                self._sse("error", {"message": str(exc)})
+            except Exception:  # noqa: BLE001
+                pass
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -492,6 +541,8 @@ class Handler(SimpleHTTPRequestHandler):
                 except ValueError as exc:
                     return self._json({"error": str(exc)}, 400)
                 return self._json({"skill": skill})
+            if path == "/api/tutor_ask_stream":
+                return self._tutor_ask_stream(data)
             if path == "/api/tutor_ask":
                 question = (data.get("question") or "").strip()
                 if not question:

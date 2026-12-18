@@ -314,14 +314,14 @@ def absorb_role_answer(role: str, question: str, text: str) -> str:
     return clean
 
 
-def ask_tutor(
+def tutor_prompt(
     tutor_id: str,
     question: str,
-    api_key: str | None = None,
     brief: str = "",
     task: str = "",
     context: list[dict] | None = None,
-) -> dict:
+) -> tuple[str, str]:
+    """自定义导师的 system / user 提示词（流式与非流式共用）。"""
     tutors = _load()
     tutor = next((t for t in tutors if t.get("id") == tutor_id), None)
     if not tutor:
@@ -338,7 +338,12 @@ def ask_tutor(
             f"【可用经历】\n{ctx or '（无）'}\n"
             f"【用户问题】{question}"
         )
-    raw = llm.chat(system_prompt(tutor), user, temperature=0.5, max_tokens=2200, api_key=api_key)
+    return system_prompt(tutor), user
+
+
+def finish_tutor_answer(tutor_id: str, question: str, raw: str) -> dict:
+    """解析【本次关键词】、写入该导师的记忆，返回去掉关键词行的正文。"""
+    question = (question or "").strip()
     q_words, methods, answer = parse_keywords(raw)
     if not q_words:
         q_words = fallback_keywords(question)
@@ -351,3 +356,16 @@ def ask_tutor(
         _bump(tutor, q_words, methods)
         _write(tutors)
     return {"tutor": public(tutor), "answer": answer, "keywords": q_words, "methods": methods}
+
+
+def ask_tutor(
+    tutor_id: str,
+    question: str,
+    api_key: str | None = None,
+    brief: str = "",
+    task: str = "",
+    context: list[dict] | None = None,
+) -> dict:
+    system, user = tutor_prompt(tutor_id, question, brief, task, context)
+    raw = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=api_key)
+    return finish_tutor_answer(tutor_id, question, raw)

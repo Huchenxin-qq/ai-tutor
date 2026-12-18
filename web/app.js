@@ -978,6 +978,54 @@ $("#fetch-skill").addEventListener("click", async () => {
   }
 });
 
+function renderTutorResult(data) {
+  let html = `<div class="card brief"><p class="section-title">${esc(data.tutor.name)} 的回答</p><div class="md">${mdToHtml(data.answer)}</div></div>`;
+  html += `<p class="msg">这次记住的关键词：问题 ${data.keywords.map(esc).join("、") || "无"}${data.methods.length ? "；方法 " + data.methods.map(esc).join("、") : ""}</p>`;
+  html += `<p class="section-title">${esc(data.tutor.name)} 现在记住的</p><div class="chips">` +
+    data.tutor.keywords.slice(0, 14).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("") + "</div>";
+  if (data.tutor.methods.length) {
+    html += '<div class="chips">' + data.tutor.methods.slice(0, 8).map((k) => `<span class="chip">方法 · ${esc(k.word)} ×${k.count}</span>`).join("") + "</div>";
+  }
+  $("#tutor-result").innerHTML = html;
+  state.tutors = state.tutors.map((t) => (t.id === data.tutor.id ? data.tutor : t));
+  renderTutors();
+}
+
+async function tutorAskStream(tutorId, question, onDelta) {
+  const headers = { "Content-Type": "application/json" };
+  const saved = localStorage.getItem("accessCode");
+  if (saved) headers["X-Access-Code"] = saved;
+  const userKey = localStorage.getItem("llmKey");
+  if (userKey) headers["X-LLM-Key"] = userKey;
+  const res = await fetch("/api/tutor_ask_stream", {
+    method: "POST", headers, body: JSON.stringify({ id: tutorId, question }),
+  });
+  if (!res.ok || !res.body) throw new Error("流式接口不可用");
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let full = "";
+  let result = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop();
+    for (const chunk of parts) {
+      const line = chunk.split("\n").find((l) => l.startsWith("data:"));
+      if (!line) continue;
+      let event;
+      try { event = JSON.parse(line.slice(5).trim()); } catch (err) { continue; }
+      if (event.type === "delta") { full += event.text; if (onDelta) onDelta(full); }
+      else if (event.type === "done") result = event;
+      else if (event.type === "error") throw new Error(event.message);
+    }
+  }
+  if (!result) throw new Error("流式返回不完整");
+  return result;
+}
+
 $("#ask-tutor").addEventListener("click", async () => {
   const msg = $("#tutor-ask-msg");
   const q = $("#tutor-question").value.trim();
@@ -997,18 +1045,19 @@ $("#ask-tutor").addEventListener("click", async () => {
     btn.textContent = "思考中…";
     msg.className = "msg";
     msg.textContent = "";
-    const data = await api("/api/tutor_ask", { id: state.activeTutor, question: q });
-    let html = `<div class="card brief"><p class="section-title">${esc(data.tutor.name)} 的回答</p><div class="md">${mdToHtml(data.answer)}</div></div>`;
-    html += `<p class="msg">这次记住的关键词：问题 ${data.keywords.map(esc).join("、") || "无"}${data.methods.length ? "；方法 " + data.methods.map(esc).join("、") : ""}</p>`;
-    html += `<p class="section-title">${esc(data.tutor.name)} 现在记住的</p><div class="chips">` +
-      data.tutor.keywords.slice(0, 14).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("") + "</div>";
-    if (data.tutor.methods.length) {
-      html += '<div class="chips">' + data.tutor.methods.slice(0, 8).map((k) => `<span class="chip">方法 · ${esc(k.word)} ×${k.count}</span>`).join("") + "</div>";
+    const cur = state.tutors.find((t) => t.id === state.activeTutor);
+    $("#tutor-result").innerHTML = `<div class="card brief"><p class="section-title">${esc(cur ? cur.name : "导师")} 的回答</p><div class="md" id="tutor-answer-md"></div></div>`;
+    let data;
+    try {
+      data = await tutorAskStream(state.activeTutor, q, (textSoFar) => {
+        const md = $("#tutor-answer-md");
+        if (md) md.innerHTML = mdToHtml(textSoFar);
+      });
+    } catch (streamErr) {
+      data = await api("/api/tutor_ask", { id: state.activeTutor, question: q });
     }
-    $("#tutor-result").innerHTML = html;
+    renderTutorResult(data);
     $("#tutor-question").value = "";
-    state.tutors = state.tutors.map((t) => (t.id === data.tutor.id ? data.tutor : t));
-    renderTutors();
   } catch (err) {
     msg.className = "msg error";
     msg.textContent = err.message;
