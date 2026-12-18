@@ -90,7 +90,11 @@
         <span class="msg">自动路由到学科 / 职业 / 心理，并回写记忆</span>
       </div>
       <label class="check"><input type="checkbox" id="consent"> 允许本次使用敏感信息（仅本次）</label>
-      <input id="user-key" type="password" placeholder="可选：填你自己的 API Key（只存本机，不上传服务器）">
+      <div class="key-row">
+        <input id="user-key" type="password" placeholder="可选：填你自己的 API Key（只存本机，不上传服务器）" autocomplete="off">
+        <button type="button" id="key-recs-btn" class="ghost">推荐厂商</button>
+        <div id="key-recs" class="key-pop" hidden></div>
+      </div>
       <div id="chat-result"></div>
     </section>
 
@@ -203,6 +207,6 @@
 
   <script src="plugins/voice-input.js?v=1"></script>
   <div id="toast-wrap" class="toast-wrap"></div>
-  <script src="app.js?v=25"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>

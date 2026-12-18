@@ -148,6 +148,79 @@ function renderTutorCaps() {
   }
 }
 
+const KEY_RECS = [
+  {
+    primary: true,
+    name: "DeepSeek 官方（首选 · 功能最全）",
+    base: "https://api.deepseek.com/v1",
+    model: "deepseek-flash",
+    keyUrl: "https://platform.deepseek.com/api_keys",
+    note: "文本 + 识图 + 文档原生解析（Files API）+ OCR 全部支持；本作品默认验证过，价格低。",
+  },
+  {
+    name: "通义千问 · 阿里云百炼",
+    base: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "文本模型，或支持视觉的 qwen-vl 系列（见官网）",
+    keyUrl: "https://bailian.console.aliyun.com/",
+    note: "OpenAI 兼容；图片要选视觉模型；文档走本地取文。",
+  },
+  {
+    name: "智谱 BigModel",
+    base: "https://open.bigmodel.cn/api/paas/v4",
+    model: "见官网（文本 / 视觉 glm-4v 系列）",
+    keyUrl: "https://open.bigmodel.cn/",
+    note: "OpenAI 兼容；图片要选视觉模型；文档走本地取文。",
+  },
+  {
+    name: "Kimi · 月之暗面",
+    base: "https://api.moonshot.cn/v1",
+    model: "见官网（文本 / 支持视觉的型号）",
+    keyUrl: "https://platform.moonshot.cn/",
+    note: "OpenAI 兼容；图片要选视觉模型；文档走本地取文。",
+  },
+  {
+    name: "硅基流动 SiliconFlow",
+    base: "https://api.siliconflow.cn/v1",
+    model: "见官网（开源文本 / 视觉模型）",
+    keyUrl: "https://cloud.siliconflow.cn/",
+    note: "OpenAI 兼容；开源模型多、价格低；图片要选视觉模型；文档走本地取文。",
+  },
+  {
+    name: "OpenAI",
+    base: "https://api.openai.com/v1",
+    model: "见官网（gpt-4o 等支持视觉的型号）",
+    keyUrl: "https://platform.openai.com/api-keys",
+    note: "OpenAI 兼容；支持视觉；文档走本地取文（未适配 Files API）。",
+  },
+];
+
+let keyRecsReady = false;
+
+function renderKeyRecs() {
+  const box = $("#key-recs");
+  if (!box) return;
+  box.innerHTML = `
+    <button type="button" class="link pop-close" id="key-recs-close">关闭 ×</button>
+    <p class="section-title" style="margin:0 0 2px">推荐接入的接口厂商</p>
+    <p class="msg" style="margin:0 0 4px">这里的 Key 只存本机；换厂商还要改服务器 <code>.env</code>：<code>LLM_BASE_URL</code> / <code>LLM_MODEL</code>。</p>
+    ${KEY_RECS.map((r) => `<div class="rec ${r.primary ? "primary" : ""}">
+      <b>${esc(r.name)}</b>
+      <div class="meta">Base URL：<code>${esc(r.base)}</code> · 模型：<code>${esc(r.model)}</code></div>
+      <div class="meta">${esc(r.note)}</div>
+      <div class="meta"><a href="${esc(r.keyUrl)}" target="_blank" rel="noopener">去申请 Key ↗</a></div>
+    </div>`).join("")}
+    <p class="msg" style="margin:6px 0 0">只有 DeepSeek 官方接口支持「文档原生解析 + OCR」；其他家：文字 / Office / PDF（装了 pypdf）本地取文，图片看模型是否支持视觉。价格与模型名以各家官网为准。</p>`;
+  const closeBtn = box.querySelector("#key-recs-close");
+  if (closeBtn) closeBtn.addEventListener("click", () => { box.hidden = true; });
+}
+
+function showKeyRecs(show) {
+  const box = $("#key-recs");
+  if (!box) return;
+  if (show && !keyRecsReady) { renderKeyRecs(); keyRecsReady = true; }
+  box.hidden = !show;
+}
+
 const LABELS = {
   goals: "目标", constraints: "硬约束", subjects: "科目", notes: "补充",
   level: "当前水平", basics: "已掌握", weekly_hours: "每周时间",
@@ -994,6 +1067,21 @@ $("#user-key").addEventListener("input", (event) => {
   const value = event.target.value.trim();
   if (value) localStorage.setItem("llmKey", value);
   else localStorage.removeItem("llmKey");
+});
+
+$("#user-key").addEventListener("focus", () => showKeyRecs(true));
+$("#key-recs-btn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  showKeyRecs($("#key-recs").hidden);
+});
+document.addEventListener("click", (e) => {
+  const box = $("#key-recs");
+  if (!box || box.hidden) return;
+  if (e.target && e.target.closest && e.target.closest(".key-row")) return;
+  box.hidden = true;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { const box = $("#key-recs"); if (box) box.hidden = true; }
 });
 
 $("#check").addEventListener("click", async () => {

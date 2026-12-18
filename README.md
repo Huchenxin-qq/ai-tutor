@@ -53,6 +53,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 - 计费/演示：DeepSeek 文档解析按页计费；没有 Key 或 `LLM_MOCK=1` 时只做演示，不真正识别。
 - 可选依赖：`python -m pip install -r requirements-optional.txt`（pypdf，BSD-3-Clause）→ PDF 可在**本地取文**（不花 OCR 费，非 DeepSeek 接口也能读文本型 PDF）；不装时 PDF 走 DeepSeek OCR 或提示转格式。核心功能仍只用标准库。
 - 实现：`app/attachments.py`；接口 `POST /api/extract`，`/api/ask`、`/api/ask_stream`、`/api/tutor_ask`、`/api/tutor_ask_stream` 新增 `images` / `files` / `rich_layout` 字段。
+- **填 Key 时的厂商推荐**：聚焦「04 对话」的 API Key 输入框（或点旁边的「推荐厂商」按钮）会弹出浮窗——首选 **DeepSeek 官方**（文本 + 识图 + 文档解析 + OCR，`deepseek-flash`）；另列通义千问、智谱、Kimi、硅基流动、OpenAI 这些 OpenAI 兼容备选（Base URL、模型类型、申请入口）。换厂商要同时改 `.env` 的 `LLM_BASE_URL` / `LLM_MODEL`；窗口里也写明「只有 DeepSeek 支持文档原生解析 + OCR」。
 
 ## 目录
 
@@ -82,7 +83,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 
 - 58 个单元测试：`python -m unittest`（覆盖画像、记忆契约、检索、缓存、流式解析、导师、skill 抓取、附件解析等）；
 - 接口回归：`scripts/check_api.py`（mock，覆盖检索、sensitive 同意、SSE、补充合并调用、回答缓存）；
-- 界面冒烟：`scripts/ui_smoke.js`（Edge 无头跑 12 项主流程，含上传附件与手机端导航）；
+- 界面冒烟：`scripts/ui_smoke.js`（Edge 无头跑 13 项主流程，含上传附件、Key 推荐浮窗与手机端导航）；
 - GitHub Actions：`.github/workflows/tests.yml` 每次 push 自动跑单元测试（mock，不调用模型、不花钱）。
 
 ## 许可与第三方

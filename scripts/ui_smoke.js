@@ -156,6 +156,19 @@ async function main() {
     await waitFor(cdp, `document.querySelector("#chat-result").textContent.includes("命中缓存")`, 30000);
   });
 
+  await step("填 API Key 弹厂商推荐浮窗", async () => {
+    await evaluate(cdp, `document.querySelector("#user-key").focus()`);
+    await waitFor(cdp, `!document.querySelector("#key-recs").hidden && document.querySelector("#key-recs").textContent.includes("DeepSeek")`, 5000);
+    const recTxt = await evaluate(cdp, `document.querySelector("#key-recs").textContent`);
+    if (!recTxt.includes("通义") || !recTxt.includes("智谱") || !recTxt.includes("Kimi")) throw new Error("推荐厂商内容不完整");
+    await evaluate(cdp, `document.querySelector("#key-recs-close").click()`);
+    await waitFor(cdp, `document.querySelector("#key-recs").hidden`);
+    await evaluate(cdp, `document.querySelector("#key-recs-btn").click()`);
+    await waitFor(cdp, `!document.querySelector("#key-recs").hidden`);
+    await evaluate(cdp, `document.querySelector("#key-recs-btn").click()`);
+    await waitFor(cdp, `document.querySelector("#key-recs").hidden`);
+  });
+
   await step("补充信息（合并调用 + 计划变化）", async () => {
     await evaluate(cdp, `document.querySelector('.steps button[data-tab="note"]').click()`);
     await evaluate(
