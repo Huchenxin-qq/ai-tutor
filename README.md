@@ -1,6 +1,6 @@
 # AI 个人学习导师
 
-**作者：胡晨鑫（甲，162610131） · 艾义欣（乙，162610129）**
+**作者：学习搭子（甲：模型与数据链路 · 乙：交互与工程链路）**
 
 《计算与智能导论》团队作品（两人）。
 仓库（Gitee，官方提交）：https://gitee.com/nuaa-huchenxin/ai-tutor ｜ GitHub 镜像：https://github.com/Huchenxin-qq/ai-tutor
@@ -61,7 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 
 ## 文档入口
 
-- 最终提交件（官方命名）：`docs/AI个人学习导师-学习搭子-162610131胡晨鑫 162610129艾义欣.pdf`、`.pptx`（各 24 页 / 16 页）
+- 最终提交件：`docs/` 下官方命名的 PDF、PPTX（各 24 页 / 16 页；文件名按作业要求含姓名学号，这里不重复展示）
 - 可编辑源：`docs/作品介绍.docx`、`docs/作品介绍.md`、`docs/展示PPT.pptx`
 - 官方要求逐条核对：`docs/作业要求核对.md`；版权与第三方自查：`docs/版权与第三方核对.md`
 - 交接与分工：`docs/项目进度与交接.md`、`docs/任务分配总表.md`
@@ -79,17 +79,47 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 
 - 代码、提示词、文档、图表为本作品原创；AI 参与情况见 `docs/作品介绍.md` §3.3。
 - 复用了两个 MIT 许可的提示词结构：`study-coach`、`bloom-tutor`。原件与 `LICENSE` 在 `.thirdparty/`，来源与改造点见 `THIRD_PARTY.md`。
-- 仓库根目录已加 **MIT LICENSE**（© 2026 胡晨鑫、艾义欣），与两个 MIT 第三方 skill 兼容；第三方原件、许可与改造点仍保留在 `.thirdparty/` 与 `THIRD_PARTY.md`。
+- 仓库根目录已加 **MIT LICENSE**（© 2026 学习搭子），与两个 MIT 第三方 skill 兼容；第三方原件、许可与改造点仍保留在 `.thirdparty/` 与 `THIRD_PARTY.md`。
 - 模型：DeepSeek API；调用需自备 key，key 不入库。
 
-## 作者与分工
+## 任务分配（细分）
 
-| 成员 | 学号 | 负责 |
+### 甲 —— 模型与数据链路
+
+| 任务 | 具体做了什么 | 主要文件 |
 |---|---|---|
-| 胡晨鑫（甲） | 162610131 | 模型与数据链路：`app/*`、`server.py`、`memory/mem.c`、`skills/*` 提示词、Gitee |
-| 艾义欣（乙） | 162610129 | 交互与工程链路：`web/*`、可视化（雷达图 / 时间线）、PPT 排版、文档效果章节 |
-| 共同 | — | 接口契约、架构图、伦理章节、联调与交叉校对 |
+| 后端服务 | HTTP API、SSE 流式、访问码与限流、学生自备 Key 透传、静态 gzip、同问题回答缓存 | `server.py` |
+| 模型调用 | OpenAI 兼容接口、低推理强度、截断重试、逐 token 流式 `chat_stream`、usage 与缓存命中统计、mock 兜底 | `app/llm.py` |
+| 简报与派活 | 主导师简报、任务卡、角色路由、上下文按角色裁剪、结果汇总 | `app/brief.py`、`app/router.py` |
+| 计划引擎 | 问卷 → 计划、版本历史、打卡重排、问题驱动重排、每 3 问自动重排（含合并调用） | `app/plan.py` |
+| 记忆与画像 | 分类打标、重要性分级、热度、检索、画像增量更新、C 记忆模块、文件写锁 | `app/classify.py`、`app/salience.py`、`app/hotness.py`、`app/memory.py`、`app/profile.py`、`app/lock.py`、`memory/mem.c` |
+| 自定义导师 | skill × 性格 × 关键词记忆、在线 skill 抓取、内置 skill 精简改编 | `app/tutors.py`、`app/skills_fetch.py`、`skills/tutor_*.md` |
+| 提示词 | 问卷简报、学科/职业/心理、计划、重排、画像更新等版本化提示词 | `skills/*.md` |
+| 测试与验证 | 42 个单元测试、接口回归、真实 API 流式验证、界面冒烟脚本 | `tests/`、`scripts/check_api.py`、`scripts/ui_smoke.js` |
+| 文档 | 作品介绍 §1–§2（怎么想到、怎么做）、§5（法规伦理）；架构图与踩坑 | `docs/作品介绍.md`、`docs/assets/arch.*` |
+| 仓库与发布 | Gitee、GitHub 镜像、README、MIT LICENSE、GitHub Actions、提交与命名 | `README.md`、`LICENSE`、`.github/` |
 
-详见 `docs/作品介绍.md` §3.1 与 `AUTHORS`。
+### 乙 —— 交互与工程链路
+
+| 任务 | 具体做了什么 | 主要文件 |
+|---|---|---|
+| 页面结构 | 8 个页签的布局、深绿主题、移动端适配（≤640px 把 07/08 收进「更多」） | `web/index.html`、`web/style.css` |
+| 交互逻辑 | 15 题问卷与 3 条跳题、画像、计划、对话三栏 + SSE 逐事件渲染、打卡、记忆与隐私中心、导师页 | `web/app.js` |
+| 可视化 | 纯 SVG 掌握度雷达图、四阶段学习路径时间线 | `web/app.js` |
+| 体验细节 | toast、自定义确认框、按钮 loading/防连点、语音输入插件 | `web/app.js`、`web/plugins/voice-input.js` |
+| 文档与 PPT | 作品介绍 §4「效果如何」（截图、实测、局限）、PPT 可视化页；PPT 排版与检查 | `docs/作品介绍.md`、`docs/展示PPT.pptx` |
+| 提交证据 | `b6fbdd0`「[乙] F2 雷达图 + F3 时间线 + 文档效果章节 + PPT 可视化页」 | git 记录 |
+
+### 共同完成
+
+- 选题与需求、接口契约（画像字段；记忆字段 `id|date|source|type|tags|sensitivity|tier|text` 不可变）；
+- 架构图确认、伦理与法规核对、AI 使用说明（§3.3）；联调、交叉校对与最终审改；
+- 提交、官方命名（作品名称-团队名称-学号姓名）与最终验收。
+
+### AI 助手（如实说明）
+
+按两人的方向与指令起草、修改代码/测试/文档/PPT 初稿并跑验证，不代替两人确认事实与观点；详见 `docs/作品介绍.md` §3.3。
+
+> 编号任务表（D/F/W 系列）见 `docs/任务分配总表.md`；职责边界：`app/*` 归甲、`web/*` 归乙、`docs/*` 共写。
 
 > 文档与 PPT 初稿由 AI 生成，两人审改；实测数据只在 `docs/作品介绍.md` §4.3 给出。
