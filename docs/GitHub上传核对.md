@@ -72,7 +72,7 @@
 - **GitHub 定位：镜像**——Gitee 继续作为官方提交链接（作品介绍 / PPT 里的 Gitee 链接不动）；GitHub 用于展示与备份。
 - **仓库**：Public，名字 `ai-tutor`，默认分支 `main`（建库时不要勾 README/.gitignore/license）。
 - **根 LICENSE**：MIT（`LICENSE`，© 2026 胡晨鑫、艾义欣）；第三方 MIT 声明保留。
-- **About 简介**：`《计算与智能导论》团队作品：有画像、记忆与反馈闭环的 AI 个人学习导师（Python 标准库 + 原生 JS，DeepSeek API，可 mock 离线演示）`
+- **About 简介（Description，约 100 字）**：`《计算与智能导论》团队作品：有画像、记忆与反馈闭环的 AI 个人学习导师。问卷→画像→计划→主导师简报派活→多角色并行流式回答→回写记忆；Python 3.12 标准库 + 原生 JS，可 mock 离线演示。作品介绍与 PPT 在 docs/。`
 - **Topics**：`llm` `education` `learning-assistant` `python` `vanilla-js` `sse`
 - **推 GitHub 的快捷脚本**：`push-to-github.ps1 -RemoteUrl "https://github.com/<用户名>/ai-tutor.git"`（保留 Gitee 的 origin，只加 `github` 远端并推 `main`）。
 - **拿到 GitHub URL 后还要做的**：README 顶部加「GitHub 镜像：URL」；验证 Actions 绿、README 截图能显示、无痕窗口能打开、`git ls-remote github refs/heads/main` 与本地 `HEAD` 一致。
