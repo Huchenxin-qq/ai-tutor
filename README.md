@@ -11,7 +11,8 @@
 ```powershell
 python server.py          # 浏览器打开 http://127.0.0.1:8000
 $env:LLM_MOCK="1"; python server.py   # 强制 mock，不花钱、可断网演示
-python -m unittest        # 单元测试（39 个）
+python -m unittest        # 单元测试（42 个）
+node scripts/ui_smoke.js  # 界面冒烟（先起 mock 服务；会改 mock 数据，跑前备份 data/）
 python main.py demo       # 命令行版
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记忆模块（可选）
 ```
@@ -39,11 +40,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 | `server.py` | 本地 HTTP 服务与 API（仅标准库） |
 | `memory/mem.c` | C99 双向链表 + 倒排索引（失败自动回退 Python） |
 | `web/` | 单页界面（原生 JS）；`web/plugins/voice-input.js` 是可选语音输入插件 |
-| `skills/` | 版本化提示词（planner / subject / career / psychology / brief / replan / replan_questions / profile_update） |
+| `skills/` | 版本化提示词（planner / subject / career / psychology / brief / replan / replan_questions / profile_update / note_update / tutor_*） |
 | `data/` | 运行期画像、计划、记忆库、分类体系、脱敏演示数据（运行期文件 git 忽略） |
 | `docs/` | 作品介绍、PPT、作业要求核对、版权与第三方核对、交接文档、截图 |
 | `tests/` | `python -m unittest` 单元测试 |
-| `scripts/` | 文档/PPT 生成、截图、接口回归、并发压测脚本 |
+| `scripts/` | 文档/PPT 生成、截图、接口回归（check_api）、界面冒烟（ui_smoke）、并发压测脚本 |
 | `.thirdparty/` | 两个 MIT 提示词原件与许可文件，来源见 `THIRD_PARTY.md` |
 
 ## 文档入口
