@@ -463,7 +463,9 @@ function renderChat(data) {
   if (data.usage) {
     const usage = document.createElement("p");
     usage.className = "entry";
-    usage.textContent = `本次 ${data.usage.calls} 次调用 · 输入 ${data.usage.prompt_tokens} / 输出 ${data.usage.completion_tokens} tokens`;
+    const cacheHit = data.usage.cache_hit_tokens || 0;
+    usage.textContent = `本次 ${data.usage.calls} 次调用 · 输入 ${data.usage.prompt_tokens} / 输出 ${data.usage.completion_tokens} tokens`
+      + (cacheHit ? ` · 缓存命中 ${cacheHit} tokens` : "");
     root.appendChild(usage);
   }
 }

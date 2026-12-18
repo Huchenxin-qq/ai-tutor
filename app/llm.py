@@ -11,7 +11,10 @@ import urllib.request
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_MODEL = "deepseek-chat"
-USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+USAGE = {
+    "calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
+    "cache_hit_tokens": 0, "cache_miss_tokens": 0,
+}
 _LOCK = threading.Lock()
 
 
@@ -113,6 +116,9 @@ def chat(
             USAGE["calls"] += 1
             USAGE["prompt_tokens"] += usage.get("prompt_tokens", 0)
             USAGE["completion_tokens"] += usage.get("completion_tokens", 0)
+            # DeepSeek 的上下文硬盘缓存命中/未命中（其它兼容接口没有这两个字段时记 0）
+            USAGE["cache_hit_tokens"] += usage.get("prompt_cache_hit_tokens", 0) or 0
+            USAGE["cache_miss_tokens"] += usage.get("prompt_cache_miss_tokens", 0) or 0
         # 被截断也当作失败，加倍预算重来一次（推理模型的 reasoning 也占额度）
         if content and finish != "length":
             return content

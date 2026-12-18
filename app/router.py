@@ -91,14 +91,14 @@ def ask_role(
 ) -> str:
     with open(os.path.join(BASE, "skills", f"{role}.md"), encoding="utf-8") as fh:
         system = fh.read()
-    memory = tutors.role_memory_text(role)
-    if memory:
-        system += "\n\n---\n【你在本科目带过的关键词】\n" + memory
     system += (
-        "\n\n回答要求：先衔接上面出现过的卡点（如果有），但不要假设没有记录的事。"
+        "\n\n回答要求：先衔接这个学生以前在本模块出现过的卡点（下面会给出），但不要假设没有记录的事。"
         "\n回答最后单独一行输出：【本次关键词】问题：词1、词2；方法：词1、词2"
         "\n只写 2–5 个关键词（问题主题 / 用到的方法），用顿号分隔；没有就用「无」。"
     )
+    memory = tutors.role_memory_text(role)
+    if memory:
+        system += "\n\n---\n【你在本科目带过的关键词（只存关键词）】\n" + memory
     ctx = "\n".join(f"#{e['id']} {e['text'][:80]}" for e in context)
     user = (
         f"【任务】{task or '根据简报回答，只做本职，末尾标注依据。'}\n"

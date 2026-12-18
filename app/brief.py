@@ -71,14 +71,16 @@ def build(
         {"id": e["id"], "date": e["date"], "type": e["type"], "tags": e["tags"], "text": e["text"][:120]}
         for e in entries
     ]
+    # 把不常变的画像放最前面，问题放最后：更利于 DeepSeek 的前缀缓存命中
     user = (
-        f"用户问题：{question}\n\n画像：\n{json.dumps(profile, ensure_ascii=False)}\n\n"
+        f"画像：\n{json.dumps(profile, ensure_ascii=False)}\n\n"
         f"可用经历：\n{json.dumps(slim, ensure_ascii=False)}"
     )
     if tutor_options:
         user += "\n\n可派给的自定义导师（id：名字（领域），只在问题与领域相关时才派）：\n" + "\n".join(
             f"- {t['id']}：{t['name']}（{t.get('domain', '')}）" for t in tutor_options
         )
+    user += f"\n\n用户问题：{question}"
     try:
         text = llm.chat(system, user, temperature=0.2, max_tokens=900, api_key=api_key)
         return _parse(text, profile, entries, [t["id"] for t in tutor_options]) or _fallback(question, profile, entries)
