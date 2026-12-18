@@ -943,7 +943,7 @@ $("#fetch-skill").addEventListener("click", async () => {
     const data = await api("/api/skills/fetch", { url });
     $("#tutor-prompt").value = data.skill.text;
     $("#tutor-skill").value = "custom";
-    msg.textContent = `已抓取 ${data.skill.chars} 字，填到上面的 skill 框里了；确认无误再点「创建导师」`;
+    msg.textContent = `已抓取 ${data.skill.chars} 字，填到上面的 skill 框里了；确认无误再点「创建导师」（请只导入你有权使用的公开 skill）`;
   } catch (err) {
     msg.className = "msg error";
     msg.textContent = err.message;
