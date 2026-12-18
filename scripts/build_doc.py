@@ -209,6 +209,9 @@ def add_table(document, rows):
     th = OxmlElement("w:tblHeader")
     th.set(qn("w:val"), "true")
     tr_pr.append(th)
+    cs = OxmlElement("w:cantSplit")
+    cs.set(qn("w:val"), "true")
+    tr_pr.append(cs)
     for i, cell_text in enumerate(header):
         cell = hdr.cells[i]
         cell.text = ""
@@ -218,7 +221,11 @@ def add_table(document, rows):
             run.font.bold = True
         shade(cell._tc.get_or_add_tcPr(), "E3EEE9")
     for row in body:
-        cells = table.add_row().cells
+        added = table.add_row()
+        cs = OxmlElement("w:cantSplit")
+        cs.set(qn("w:val"), "true")
+        added._tr.get_or_add_trPr().append(cs)
+        cells = added.cells
         for i, cell_text in enumerate(row[: len(header)]):
             cells[i].text = ""
             p = cells[i].paragraphs[0]

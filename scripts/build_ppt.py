@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from PIL import Image
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 ASSETS = DOCS / "assets"
 OUT = DOCS / "展示PPT.pptx"
+FINAL = DOCS / "AI个人学习导师-学习搭子-162610131胡晨鑫 162610129艾义欣.pptx"
 
 GREEN = RGBColor(0x2F, 0x5D, 0x50)
 DARK = RGBColor(0x1F, 0x3B, 0x32)
@@ -179,7 +181,7 @@ def build():
     text(s, 0.95, 3.08, 11, 0.6, "画像 · 记忆 · 反馈闭环", size=22, color=RGBColor(0xD8, 0xE7, 0xE0))
     rect(s, 0.95, 3.95, 2.2, 0.045, fill=ACCENT)
     text(s, 0.95, 4.3, 11, 0.4, "从「一次性回答」到「跨会话跟到底」", size=15, color=RGBColor(0xC9, 0xDB, 0xD3))
-    text(s, 0.95, 5.9, 11, 0.4, "团队名称：〔待填〕　成员：〔甲 学号 姓名〕〔乙 学号 姓名〕", size=12, color=RGBColor(0xB9, 0xCF, 0xC5))
+    text(s, 0.95, 5.9, 11, 0.4, "团队名称：学习搭子　成员：胡晨鑫（甲）162610131　艾义欣（乙）162610129", size=12, color=RGBColor(0xB9, 0xCF, 0xC5))
     text(s, 0.95, 6.35, 11, 0.4, "2026 年 12 月", size=12, color=RGBColor(0xB9, 0xCF, 0xC5))
     text(s, 11.2, 6.75, 1.5, 0.4, "01", size=10, color=RGBColor(0x8F, 0xAB, 0x9F), align=PP_ALIGN.RIGHT)
 
@@ -410,12 +412,15 @@ def build():
     text(s, 0.95, 5.05, 11.2, 0.4, "https://gitee.com/nuaa-huchenxin/ai-tutor", size=16, color=RGBColor(0xD8, 0xE7, 0xE0))
     text(s, 0.95, 5.6, 11.2, 0.75, "AI 参与已如实说明：模型 deepseek-flash，用途见作品介绍 3.3；\n文档与 PPT 初稿由 AI 生成，两人审改并负责事实核对。",
          size=11, color=RGBColor(0xB9, 0xCF, 0xC5), spacing=1.3)
-    text(s, 0.95, 6.75, 11.2, 0.4, "作品名称-团队名称-学号姓名　·　2026-12", size=10, color=RGBColor(0x8F, 0xAB, 0x9F))
+    text(s, 0.95, 6.32, 11.2, 0.3, "分工：胡晨鑫（甲）模型与数据链路　·　艾义欣（乙）交互与工程链路 / 可视化 / PPT",
+         size=10, color=RGBColor(0xB9, 0xCF, 0xC5))
+    text(s, 0.95, 6.75, 11.2, 0.4, "AI个人学习导师-学习搭子-162610131胡晨鑫 162610129艾义欣　·　2026-12", size=10, color=RGBColor(0x8F, 0xAB, 0x9F))
 
     prs.core_properties.title = "AI 个人学习导师 · 展示 PPT"
     prs.core_properties.author = "AI 个人学习导师团队"
     prs.core_properties.subject = "《计算与智能导论》团队作品"
     prs.save(OUT)
+    shutil.copyfile(OUT, FINAL)
     print("saved", OUT, len(prs.slides._sldIdLst))
 
 
