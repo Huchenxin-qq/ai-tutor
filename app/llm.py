@@ -112,13 +112,7 @@ def chat(
         except (KeyError, IndexError, TypeError) as exc:
             raise RuntimeError(f"模型返回格式异常：{str(data)[:300]}") from exc
         usage = data.get("usage") or {}
-        with _LOCK:
-            USAGE["calls"] += 1
-            USAGE["prompt_tokens"] += usage.get("prompt_tokens", 0)
-            USAGE["completion_tokens"] += usage.get("completion_tokens", 0)
-            # DeepSeek 的上下文硬盘缓存命中/未命中（其它兼容接口没有这两个字段时记 0）
-            USAGE["cache_hit_tokens"] += usage.get("prompt_cache_hit_tokens", 0) or 0
-            USAGE["cache_miss_tokens"] += usage.get("prompt_cache_miss_tokens", 0) or 0
+        _record_usage(usage)
         # 被截断也当作失败，加倍预算重来一次（推理模型的 reasoning 也占额度）
         if content and finish != "length":
             return content
@@ -129,6 +123,88 @@ def chat(
             return content
         break
     raise RuntimeError("模型没有返回正文（推理 token 耗尽了上限），请重试或调高 max_tokens")
+
+
+def _record_usage(usage: dict) -> None:
+    """累加一次调用的用量（DeepSeek 的缓存命中/未命中也计入）。"""
+    usage = usage or {}
+    with _LOCK:
+        USAGE["calls"] += 1
+        USAGE["prompt_tokens"] += usage.get("prompt_tokens") or 0
+        USAGE["completion_tokens"] += usage.get("completion_tokens") or 0
+        USAGE["cache_hit_tokens"] += usage.get("prompt_cache_hit_tokens") or 0
+        USAGE["cache_miss_tokens"] += usage.get("prompt_cache_miss_tokens") or 0
+
+
+def chat_stream(
+    system: str,
+    user: str,
+    temperature: float = 0.6,
+    max_tokens: int = 3000,
+    api_key: str | None = None,
+):
+    """流式调用：逐段 yield 正文；mock 也按小段 yield。
+
+    用 OpenAI 兼容的 stream + stream_options.include_usage；
+    DeepSeek 在 [DONE] 前的最后一块给出 usage（可能不带新增正文）。
+    """
+    key = api_key or _server_key()
+    if not key or os.environ.get("LLM_MOCK") == "1":
+        text = mock_reply(system, user)
+        for i in range(0, len(text), 12):
+            yield text[i:i + 12]
+        return
+
+    payload = {
+        "model": model_name(),
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    effort = os.environ.get("LLM_REASONING_EFFORT", "").strip()
+    if effort:
+        payload["reasoning_effort"] = effort
+    req = urllib.request.Request(
+        base_url() + "/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + key,
+        },
+        method="POST",
+    )
+    usage: dict = {}
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            for raw in resp:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                chunk = line[5:].strip()
+                if chunk == "[DONE]":
+                    break
+                try:
+                    obj = json.loads(chunk)
+                except json.JSONDecodeError:
+                    continue
+                if obj.get("usage"):
+                    usage = obj["usage"]
+                for choice in obj.get("choices") or []:
+                    delta = choice.get("delta") or {}
+                    content = delta.get("content")
+                    if content:
+                        yield content
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(f"模型接口返回 {exc.code}：{body}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"连不上模型接口（{base_url()}）：{exc.reason}") from exc
+    _record_usage(usage)
 
 
 def mock_reply(system: str, user: str) -> str:

@@ -171,8 +171,23 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     role_ctx = router.context_for_role(role, ctx)
                     if role in router.ROLE_ORDER:
-                        text = router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx, api_key=key)
-                        text = tutors.absorb_role_answer(role, q, text)
+                        system, user = router.role_prompt(
+                            role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx
+                        )
+                        full = ""
+                        try:
+                            for delta in llm.chat_stream(system, user, max_tokens=2200, api_key=key):
+                                if delta:
+                                    full += delta
+                                    box.put(("delta", role, delta))
+                        except Exception:  # noqa: BLE001 - 流中途失败：有正文就收下，没正文回退非流式
+                            if not full:
+                                full = llm.chat(system, user, max_tokens=2200, api_key=key)
+                                box.put(("delta", role, full))
+                        if not full.strip():
+                            full = llm.chat(system, user, max_tokens=2200, api_key=key)
+                            box.put(("delta", role, full))
+                        text = tutors.absorb_role_answer(role, q, full)
                     else:
                         text = tutors.ask_tutor(
                             role, q, api_key=key, brief=brief["summary"],
@@ -187,13 +202,19 @@ class Handler(SimpleHTTPRequestHandler):
                 thread.start()
 
             answers = {}
-            for _ in roles:
+            completed = 0
+            while completed < len(roles):
                 kind, role, payload = box.get()
-                if kind == "role":
+                if kind == "delta":
+                    answers[role] = answers.get(role, "") + payload
+                    self._sse("role_delta", {"role": role, "text": payload})
+                elif kind == "role":
                     answers[role] = payload
                     self._sse("role", {"role": role, "text": payload})
+                    completed += 1
                 else:
                     self._sse("role_error", {"role": role, "message": payload})
+                    completed += 1
 
             c = q_class
             s = q_sal

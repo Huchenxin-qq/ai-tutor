@@ -679,13 +679,17 @@ async function askStream(question, consent) {
       } else if (event.type === "brief") {
         data.brief = event;
         renderChat(data);
+      } else if (event.type === "role_delta") {
+        if (!data.roles.includes(event.role)) data.roles.push(event.role);
+        data.answers[event.role] = (data.answers[event.role] || "") + event.text;
+        renderChat(data);
       } else if (event.type === "role") {
-        data.roles.push(event.role);
+        if (!data.roles.includes(event.role)) data.roles.push(event.role);
         data.answers[event.role] = event.text;
         renderChat(data);
       } else if (event.type === "role_error") {
         data.answers[event.role] = `（该角色失败：${event.message}）`;
-        data.roles.push(event.role);
+        if (!data.roles.includes(event.role)) data.roles.push(event.role);
         renderChat(data);
       } else if (event.type === "done") {
         Object.assign(data, event);
