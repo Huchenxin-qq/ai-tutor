@@ -76,7 +76,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 
 - 代码、提示词、文档、图表为本作品原创；AI 参与情况见 `docs/作品介绍.md` §3.3。
 - 复用了两个 MIT 许可的提示词结构：`study-coach`、`bloom-tutor`。原件与 `LICENSE` 在 `.thirdparty/`，来源与改造点见 `THIRD_PARTY.md`。
-- 仓库根目录暂未声明 `LICENSE`（默认保留所有权利）；第三方许可不受影响。是否加 MIT 许可由团队决定。
+- 仓库根目录已加 **MIT LICENSE**（© 2026 胡晨鑫、艾义欣），与两个 MIT 第三方 skill 兼容；第三方原件、许可与改造点仍保留在 `.thirdparty/` 与 `THIRD_PARTY.md`。
 - 模型：DeepSeek API；调用需自备 key，key 不入库。
 
 > 文档与 PPT 初稿由 AI 生成，两人审改；实测数据只在 `docs/作品介绍.md` §4.3 给出。

@@ -26,7 +26,7 @@
 - [x] 单元测试 42 个；`.github/workflows/tests.yml` 让 GitHub Actions 每次 push 自动跑（mock，不花钱、不需要 key）；
 - [ ] **仓库要 Public**（私有仓库老师打不开，影响验收/给分）；
 - [ ] 仓库名建议 `ai-tutor`（与 Gitee 一致）；
-- [ ] 根目录 LICENSE：目前没有（默认保留所有权利）。要不要加 MIT 由两人决定——公开仓库通常建议加，但不是作业硬性要求；
+- [x] 根目录 LICENSE：已加 **MIT**（`LICENSE`，© 2026 胡晨鑫、艾义欣）；第三方 MIT 声明保留；
 - [ ] 仓库 About：建议描述「《计算与智能导论》团队作品：有画像、记忆与反馈闭环的 AI 个人学习导师」；Topics 建议 `llm`、`education`、`learning-assistant`、`python`、`vanilla-js`、`sse`。
 
 ## 3 在新对话里做账号与上传（给甲/乙的操作单）
@@ -67,8 +67,12 @@
 
 改完要重新导出：`作品介绍.docx` → PDF，`展示PPT.pptx` → 官方命名 `.pptx`（联系 AI 做，命令见 `scripts/`）。**不建议两边链接混着不统一**，评委会对不上。
 
-## 5 待你们拍板（不复杂，回一句就行）
+## 5 已定方案（2026-12-18，甲授权「你来安排」）
 
-1. GitHub 是「镜像」还是「主仓库/提交链接」？→ 建议先镜像，Gitee 继续作为官方提交链接；
-2. Public 还是 Private？→ 建议 Public（最终提交时一定公开）；
-3. 要不要加根目录 `LICENSE`（MIT）？→ 不是硬性要求，你俩定。
+- **GitHub 定位：镜像**——Gitee 继续作为官方提交链接（作品介绍 / PPT 里的 Gitee 链接不动）；GitHub 用于展示与备份。
+- **仓库**：Public，名字 `ai-tutor`，默认分支 `main`（建库时不要勾 README/.gitignore/license）。
+- **根 LICENSE**：MIT（`LICENSE`，© 2026 胡晨鑫、艾义欣）；第三方 MIT 声明保留。
+- **About 简介**：`《计算与智能导论》团队作品：有画像、记忆与反馈闭环的 AI 个人学习导师（Python 标准库 + 原生 JS，DeepSeek API，可 mock 离线演示）`
+- **Topics**：`llm` `education` `learning-assistant` `python` `vanilla-js` `sse`
+- **推 GitHub 的快捷脚本**：`push-to-github.ps1 -RemoteUrl "https://github.com/<用户名>/ai-tutor.git"`（保留 Gitee 的 origin，只加 `github` 远端并推 `main`）。
+- **拿到 GitHub URL 后还要做的**：README 顶部加「GitHub 镜像：URL」；验证 Actions 绿、README 截图能显示、无痕窗口能打开、`git ls-remote github refs/heads/main` 与本地 `HEAD` 一致。
