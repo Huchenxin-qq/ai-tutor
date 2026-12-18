@@ -85,3 +85,9 @@
 - 网络：DevSidecar 的「Git.exe代理」开着（`http.proxy=http://127.0.0.1:31181`）；git 的 HTTPS 走它，SSH 直连 GitHub；Gitee 在它的排除列表里直连。
 - 验证：`git ls-remote github refs/heads/main` 与本地 `HEAD` 一致；GitHub Actions `tests` 两次运行均 success；GitHub 上 README 顶部已显示 Gitee / GitHub 两个链接。
 - 可选未做：仓库 Topics（About 旁的齿轮里贴 `llm education learning-assistant python vanilla-js sse`）。
+
+## 7 作者署名（2026-12-18 补）
+
+- README 顶部已写「作者：胡晨鑫（甲，162610131） · 艾义欣（乙，162610129）」，并加「作者与分工」表；新增 `AUTHORS` 文件；`LICENSE` 版权人本来就是两人。
+- GitHub 的 Contributors 列表只统计能匹配到 GitHub 账号的提交作者：目前只有 `Huchenxin-qq`（1 次贡献）。历史里 `艾义欣 <162610129@nuaa.edu.cn>` 的 1 个提交（`b6fbdd0`）和 `team` 的 31 个提交都没匹配到账号。
+- 让艾义欣出现在 Contributors：用 **162610129@nuaa.edu.cn** 注册 GitHub 并验证这个邮箱（或把它加到账号的 Emails），GitHub 会自动关联历史提交；再在仓库 Settings → Collaborators 邀请她。

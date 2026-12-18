@@ -1,5 +1,7 @@
 # AI 个人学习导师
 
+**作者：胡晨鑫（甲，162610131） · 艾义欣（乙，162610129）**
+
 《计算与智能导论》团队作品（两人）。
 仓库（Gitee，官方提交）：https://gitee.com/nuaa-huchenxin/ai-tutor ｜ GitHub 镜像：https://github.com/Huchenxin-qq/ai-tutor
 
@@ -79,5 +81,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 - 复用了两个 MIT 许可的提示词结构：`study-coach`、`bloom-tutor`。原件与 `LICENSE` 在 `.thirdparty/`，来源与改造点见 `THIRD_PARTY.md`。
 - 仓库根目录已加 **MIT LICENSE**（© 2026 胡晨鑫、艾义欣），与两个 MIT 第三方 skill 兼容；第三方原件、许可与改造点仍保留在 `.thirdparty/` 与 `THIRD_PARTY.md`。
 - 模型：DeepSeek API；调用需自备 key，key 不入库。
+
+## 作者与分工
+
+| 成员 | 学号 | 负责 |
+|---|---|---|
+| 胡晨鑫（甲） | 162610131 | 模型与数据链路：`app/*`、`server.py`、`memory/mem.c`、`skills/*` 提示词、Gitee |
+| 艾义欣（乙） | 162610129 | 交互与工程链路：`web/*`、可视化（雷达图 / 时间线）、PPT 排版、文档效果章节 |
+| 共同 | — | 接口契约、架构图、伦理章节、联调与交叉校对 |
+
+详见 `docs/作品介绍.md` §3.1 与 `AUTHORS`。
 
 > 文档与 PPT 初稿由 AI 生成，两人审改；实测数据只在 `docs/作品介绍.md` §4.3 给出。
