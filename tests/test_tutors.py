@@ -124,6 +124,29 @@ class TutorsTest(TempData):
         self.assertIn("【自定义导师设定】", system)
         self.assertNotIn("【本次关键词】", result["answer"])
 
+    def test_persona_create_update_and_prompt(self):
+        self.assertIn("tsundere", {p["id"] for p in tutors.list_personas()})
+        tutor = tutors.create_tutor("小傲", "高等数学", "study-coach", persona="tsundere")
+        self.assertEqual(tutor["persona"], "tsundere")
+        self.assertEqual(tutor["persona_name"], "傲娇")
+        prompt = tutors.system_prompt(tutors._load()[0])
+        self.assertIn("【性格：傲娇】", prompt)
+        reply = tutors.ask_tutor(tutor["id"], "极限怎么算")
+        self.assertIn("才、才不是", reply["answer"])
+        updated = tutors.update_tutor(tutor["id"], "gentle")
+        self.assertEqual(updated["persona_name"], "温柔")
+        self.assertIn("【性格：温柔】", tutors.system_prompt(tutors._load()[0]))
+        with self.assertRaises(ValueError):
+            tutors.create_tutor("x", "y", persona="nope")
+        with self.assertRaises(ValueError):
+            tutors.update_tutor(tutor["id"], "nope")
+        self.assertIsNone(tutors.update_tutor("t999", "gentle"))
+
+    def test_default_persona_has_no_tone_line(self):
+        tutor = tutors.create_tutor("小默", "高等数学", "study-coach")
+        self.assertEqual(tutor["persona"], "default")
+        self.assertNotIn("【性格：", tutors.system_prompt(tutors._load()[0]))
+
 
 if __name__ == "__main__":
     unittest.main()

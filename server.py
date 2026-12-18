@@ -13,7 +13,7 @@ from threading import Thread
 from urllib.parse import urlparse
 
 from app import brief as brief_mod
-from app import classify, hotness, llm, mastery, memory, plan, profile, router, salience, tutors
+from app import classify, hotness, llm, mastery, memory, plan, profile, router, salience, skills_fetch, tutors
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
@@ -221,6 +221,7 @@ class Handler(SimpleHTTPRequestHandler):
                 {
                     "tutors": tutors.list_tutors(),
                     "skills": tutors.list_skills(),
+                    "personas": tutors.list_personas(),
                     "roles": [
                         {**tutors.role_memory_public(role), "name": router.ROLE_NAMES[role]}
                         for role in tutors.ROLE_IDS
@@ -392,6 +393,7 @@ class Handler(SimpleHTTPRequestHandler):
                         data.get("domain") or "",
                         data.get("skill") or "study-coach",
                         data.get("prompt") or "",
+                        data.get("persona") or "default",
                     )
                 except ValueError as exc:
                     return self._json({"error": str(exc)}, 400)
@@ -400,6 +402,20 @@ class Handler(SimpleHTTPRequestHandler):
                 if not tutors.delete_tutor(str(data.get("id") or "")):
                     return self._json({"error": "导师不存在"}, 404)
                 return self._json({"deleted": True})
+            if path == "/api/tutors/update":
+                try:
+                    tutor = tutors.update_tutor(str(data.get("id") or ""), str(data.get("persona") or ""))
+                except ValueError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                if not tutor:
+                    return self._json({"error": "导师不存在"}, 404)
+                return self._json({"tutor": tutor})
+            if path == "/api/skills/fetch":
+                try:
+                    skill = skills_fetch.fetch_skill(str(data.get("url") or ""))
+                except ValueError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                return self._json({"skill": skill})
             if path == "/api/tutor_ask":
                 question = (data.get("question") or "").strip()
                 if not question:

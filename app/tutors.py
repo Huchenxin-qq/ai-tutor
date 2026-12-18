@@ -31,6 +31,17 @@ SKILLS = [
 ]
 SKILL_MAP = {item["id"]: item for item in SKILLS}
 
+PERSONAS = [
+    {"id": "default", "name": "默认（不设性格）", "hint": ""},
+    {"id": "gentle", "name": "温柔", "hint": "语气温柔耐心，先肯定再给建议，不训斥。"},
+    {"id": "tsundere", "name": "傲娇", "hint": "嘴上别扭、偶尔说反话（如「才不是为了你」），但内容认真负责；不侮辱、不贬低。"},
+    {"id": "sharp", "name": "毒舌", "hint": "说话辛辣直接、会吐槽，但只吐槽学习方法不针对人，不侮辱、不歧视，最后仍给可执行建议。"},
+    {"id": "strict", "name": "严谨", "hint": "逻辑严密、措辞精确，先核对前提再给结论，标注依据与不确定性。"},
+    {"id": "humor", "name": "幽默", "hint": "轻松风趣，用比喻和段子帮助理解，但知识点不打折。"},
+    {"id": "cheerful", "name": "元气", "hint": "充满干劲、热情鼓励，多用短句和感叹号，但不夸下承诺。"},
+]
+PERSONA_MAP = {item["id"]: item for item in PERSONAS}
+
 MAX_TUTORS = 10
 MAX_KEYWORDS = 30
 MAX_PROMPT = 8000
@@ -38,6 +49,10 @@ MAX_PROMPT = 8000
 
 def list_skills() -> list[dict]:
     return [{"id": s["id"], "name": s["name"], "custom": s["id"] == "custom"} for s in SKILLS]
+
+
+def list_personas() -> list[dict]:
+    return [{"id": p["id"], "name": p["name"]} for p in PERSONAS]
 
 
 def _load() -> list[dict]:
@@ -91,6 +106,8 @@ def public(tutor: dict) -> dict:
         "domain": tutor["domain"],
         "skill": tutor.get("skill", "study-coach"),
         "created": tutor.get("created", ""),
+        "persona": tutor.get("persona", "default"),
+        "persona_name": PERSONA_MAP.get(tutor.get("persona", "default"), PERSONA_MAP["default"])["name"],
         "count": tutor.get("count", 0),
         "keywords": _counts_to_list(tutor.get("keywords", {})),
         "methods": _counts_to_list(tutor.get("methods", {})),
@@ -102,7 +119,9 @@ def list_tutors() -> list[dict]:
     return [public(t) for t in _load()]
 
 
-def create_tutor(name: str, domain: str, skill: str = "study-coach", prompt: str = "") -> dict:
+def create_tutor(
+    name: str, domain: str, skill: str = "study-coach", prompt: str = "", persona: str = "default"
+) -> dict:
     name = (name or "").strip()[:24]
     domain = (domain or "").strip()[:40]
     if not name or not domain:
@@ -115,6 +134,9 @@ def create_tutor(name: str, domain: str, skill: str = "study-coach", prompt: str
         raise ValueError("自定义 skill 至少写 20 个字")
     if len(prompt) > MAX_PROMPT:
         raise ValueError("自定义 skill 太长了（上限 8000 字）")
+    persona = (persona or "default").strip()
+    if persona not in PERSONA_MAP:
+        raise ValueError("未知的性格")
     tutors = _load()
     if len(tutors) >= MAX_TUTORS:
         raise ValueError(f"最多 {MAX_TUTORS} 个导师")
@@ -128,6 +150,7 @@ def create_tutor(name: str, domain: str, skill: str = "study-coach", prompt: str
         "domain": domain,
         "skill": skill,
         "prompt": prompt if skill == "custom" else "",
+        "persona": persona,
         "created": date.today().isoformat(),
         "count": 0,
         "keywords": {},
@@ -147,6 +170,20 @@ def delete_tutor(tutor_id: str) -> bool:
     return True
 
 
+def update_tutor(tutor_id: str, persona: str) -> dict | None:
+    """只允许改性格；找不到返回 None。"""
+    if persona not in PERSONA_MAP:
+        raise ValueError("未知的性格")
+    with lock.file_lock(TUTORS + ".lock"):
+        tutors = _load()
+        for tutor in tutors:
+            if tutor.get("id") == tutor_id:
+                tutor["persona"] = persona
+                _write(tutors)
+                return public(tutor)
+    return None
+
+
 def _skill_text(tutor: dict) -> str:
     if tutor.get("skill") == "custom":
         return tutor.get("prompt") or ""
@@ -158,6 +195,8 @@ def _skill_text(tutor: dict) -> str:
 
 
 def system_prompt(tutor: dict) -> str:
+    persona = PERSONA_MAP.get(tutor.get("persona", "default"), PERSONA_MAP["default"])
+    persona_line = f"【性格：{persona['name']}】{persona['hint']}\n" if persona["hint"] else ""
     memory = (
         "问题关键词：" + _top(tutor.get("keywords", {})) + "\n"
         "用过的学习方法：" + _top(tutor.get("methods", {})) + "\n"
@@ -166,6 +205,7 @@ def system_prompt(tutor: dict) -> str:
         _skill_text(tutor).strip()
         + "\n\n---\n【自定义导师设定】\n"
         + f"你是「{tutor['name']}」，专注领域：{tutor['domain']}。\n"
+        + persona_line
         + "下面是这个学生以前在你这里留下的关键词（只存了关键词，没有原文）：\n"
         + memory
         + "回答要求：先衔接这些已出现过的卡点，但不要假设没有记录的事。"

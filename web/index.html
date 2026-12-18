@@ -1,11 +1,11 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 个人学习导师</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232f5d50'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='serif'>导</text></svg>">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <header class="topbar">
@@ -151,7 +151,15 @@
         </div>
         <div class="row">
           <select id="tutor-skill"></select>
-          <input id="tutor-prompt" placeholder="选「自定义」时，粘贴你的 skill / 导师设定（至少 20 字）">
+          <textarea id="tutor-prompt" rows="2" data-no-voice placeholder="选「自定义」时，粘贴你的 skill / 导师设定（至少 20 字）"></textarea>
+        </div>
+        <div class="row">
+          <input id="tutor-skill-url" placeholder="或贴网上 skill 的网址（raw .md / .txt 链接）">
+          <button id="fetch-skill" class="ghost" type="button">从网址抓取 skill</button>
+        </div>
+        <div class="row">
+          <select id="tutor-persona"></select>
+          <span class="msg">性格可选，也可以不设；建好后还能在卡片上随时改</span>
         </div>
         <div class="actions">
           <button id="create-tutor" class="primary">创建导师</button>
@@ -170,6 +178,7 @@
     </section>
   </main>
 
-  <script src="app.js?v=18"></script>
+  <script src="plugins/voice-input.js?v=1"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

@@ -559,3 +559,16 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .tutor-card .meta { color: var(--muted); font-size: 12px; margin: 2px 0 4px; }
 .tutor-card .chips { margin: 4px 0 8px; }
 .tutor-card .actions { margin: 6px 0 0; }
+
+/* ---------- 语音输入插件（可选） ---------- */
+.voice-field { position: relative; }
+.voice-field textarea { padding-right: 46px; }
+.voice-btn {
+  position: absolute; right: 8px; bottom: 18px; width: 34px; height: 34px;
+  border-radius: 50%; border: 1px solid var(--line); background: var(--panel);
+  cursor: pointer; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center;
+}
+.voice-btn:hover { border-color: var(--accent); }
+.voice-btn.listening { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-weak); }
+.voice-btn.voice-warn { border-color: var(--danger); }
+.tutor-card .tutor-persona-select { margin: 2px 0 6px; padding: 6px 8px; font-size: 12px; }

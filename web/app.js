@@ -1,7 +1,7 @@
 const state = {
   questions: [], profile: null, plan: null, mastery: [], mock: true,
   model: "deepseek-chat", rating: "半懂",
-  tutors: [], tutorSkills: [], activeTutor: null, roleMemory: [],
+  tutors: [], tutorSkills: [], activeTutor: null, roleMemory: [], personas: [],
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -833,9 +833,14 @@ async function loadTutors() {
     state.tutors = data.tutors || [];
     state.tutorSkills = data.skills || [];
     state.roleMemory = data.roles || [];
+    state.personas = data.personas || [];
     const sel = $("#tutor-skill");
     if (sel && !sel.options.length) {
       sel.innerHTML = state.tutorSkills.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+    }
+    const psel = $("#tutor-persona");
+    if (psel && !psel.options.length) {
+      psel.innerHTML = state.personas.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
     }
     if (state.activeTutor && !state.tutors.some((t) => t.id === state.activeTutor)) state.activeTutor = null;
     renderTutors();
@@ -854,7 +859,8 @@ function renderTutors() {
     const methods = t.methods.slice(0, 6).map((k) => `<span class="chip">${esc(k.word)} ×${k.count}</span>`).join("");
     return `<div class="tutor-card${state.activeTutor === t.id ? " active" : ""}">
       <h3>${esc(t.name)}</h3>
-      <p class="meta">${esc(t.domain)} · skill: ${esc(t.skill)} · 已聊 ${t.count} 次</p>
+      <p class="meta">${esc(t.domain)} · skill: ${esc(t.skill)} · 性格：${esc(t.persona_name || "默认")} · 已聊 ${t.count} 次</p>
+      <select class="tutor-persona-select" data-id="${esc(t.id)}" aria-label="切换性格">${(state.personas || []).map((p) => `<option value="${esc(p.id)}"${p.id === (t.persona || "default") ? " selected" : ""}>性格：${esc(p.name)}</option>`).join("")}</select>
       <p class="meta">问题关键词</p><div class="chips">${kws}</div>
       ${methods ? `<p class="meta">用过的方法</p><div class="chips">${methods}</div>` : ""}
       <div class="actions">
@@ -888,6 +894,15 @@ function renderTutors() {
       loadTutors();
     } catch (err) { alert(err.message); }
   }));
+  box.querySelectorAll(".tutor-persona-select").forEach((selEl) => selEl.addEventListener("change", async () => {
+    try {
+      const data = await api("/api/tutors/update", { id: selEl.dataset.id, persona: selEl.value });
+      state.tutors = state.tutors.map((t) => (t.id === data.tutor.id ? data.tutor : t));
+      renderTutors();
+      const msg = $("#tutor-ask-msg");
+      if (msg) { msg.className = "msg"; msg.textContent = `「${data.tutor.name}」的性格已改为：${data.tutor.persona_name}`; }
+    } catch (err) { alert(err.message); loadTutors(); }
+  }));
 }
 
 $("#create-tutor").addEventListener("click", async () => {
@@ -900,6 +915,7 @@ $("#create-tutor").addEventListener("click", async () => {
       domain: $("#tutor-domain").value.trim(),
       skill: $("#tutor-skill").value,
       prompt: $("#tutor-prompt").value.trim(),
+      persona: $("#tutor-persona").value,
     });
     msg.textContent = `已创建导师「${data.tutor.name}」，点卡片上的「向 TA 提问」开始。`;
     $("#tutor-name").value = "";
@@ -907,6 +923,27 @@ $("#create-tutor").addEventListener("click", async () => {
     $("#tutor-prompt").value = "";
     state.activeTutor = data.tutor.id;
     await loadTutors();
+  } catch (err) {
+    msg.className = "msg error";
+    msg.textContent = err.message;
+  }
+});
+
+$("#fetch-skill").addEventListener("click", async () => {
+  const msg = $("#tutor-msg");
+  const url = $("#tutor-skill-url").value.trim();
+  if (!url) {
+    msg.className = "msg error";
+    msg.textContent = "先粘贴一个 skill 的网址（http/https）";
+    return;
+  }
+  try {
+    msg.className = "msg";
+    msg.textContent = "抓取中…";
+    const data = await api("/api/skills/fetch", { url });
+    $("#tutor-prompt").value = data.skill.text;
+    $("#tutor-skill").value = "custom";
+    msg.textContent = `已抓取 ${data.skill.chars} 字，填到上面的 skill 框里了；确认无误再点「创建导师」`;
   } catch (err) {
     msg.className = "msg error";
     msg.textContent = err.message;

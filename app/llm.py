@@ -127,8 +127,21 @@ def chat(
 
 def mock_reply(system: str, user: str) -> str:
     if "【自定义导师设定】" in system:
+        tone = ""
+        if "【性格：傲娇】" in system:
+            tone = "才、才不是特意为你讲的呢。\n"
+        elif "【性格：毒舌】" in system:
+            tone = "（敲黑板）这题卡在这儿，可别怪题目。\n"
+        elif "【性格：温柔】" in system:
+            tone = "别着急，我们一点点来。\n"
+        elif "【性格：严谨】" in system:
+            tone = "先核对前提，再下结论。\n"
+        elif "【性格：幽默】" in system:
+            tone = "来，把这题当成一个待拆的快递。\n"
+        elif "【性格：元气】" in system:
+            tone = "冲呀！今天也拿下它！\n"
         return (
-            "（mock 导师）先抓住你问题里的卡点：把它复述一遍 → 给一个最小步骤 → 留一道自测。\n\n"
+            tone + "（mock 导师）先抓住你问题里的卡点：把它复述一遍 → 给一个最小步骤 → 留一道自测。\n\n"
             "【本次关键词】问题：极限、约分；方法：等价无穷小、洛必达法则"
         )
     if "画像更新" in system:
