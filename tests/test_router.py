@@ -49,6 +49,20 @@ class RouterTest(TempData):
         self.assertTrue(picked)
         self.assertTrue(all(entry["matched"] for entry in picked))
 
+    def test_context_limit_argument(self):
+        self.assertEqual(len(router.context_for("极限", limit=2)), 2)
+
+    def test_role_context_filter(self):
+        sample = [
+            {"id": 1, "type": "subject"},
+            {"id": 2, "type": "psychology"},
+            {"id": 3, "type": "goal"},
+        ]
+        self.assertEqual([e["id"] for e in router.context_for_role("subject", sample, limit=3)], [1])
+        self.assertEqual([e["id"] for e in router.context_for_role("theory", sample, limit=2)], [1, 2])
+        many = [{"id": i, "type": "subject"} for i in range(5)]
+        self.assertEqual(len(router.context_for_role("subject", many, limit=3)), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

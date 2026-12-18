@@ -74,7 +74,8 @@ def check_note() -> bool:
         data = json.loads(resp.read().decode("utf-8"))
     changes = {item["field"]: item["after"] for item in data.get("profile_changes", [])}
     print("画像变化：", changes, " 计划版本：", (data.get("plan") or {}).get("version"))
-    return "weekly_hours" in changes and bool(data.get("replanned"))
+    # 演示画像可能已经被改过，不锁定具体字段；只要画像有变化且重排成功即可
+    return bool(changes) and bool(data.get("replanned"))
 
 
 def main() -> None:
@@ -82,11 +83,19 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError):
         pass
+    def check_cache() -> bool:
+        first = ask("缓存 测试：高数极限学不会")
+        second = ask("缓存 测试：高数极限学不会")
+        print("缓存：第一次 cached=", first.get("cached"), " calls=", first["usage"]["calls"],
+              " 第二次 cached=", second.get("cached"), " calls=", second["usage"]["calls"])
+        return second.get("cached") is True and second["usage"]["calls"] == 0
+
     results = {
         "分类标签参与检索": check_recall(),
         "sensitive 单独同意": check_sensitive(),
         "SSE 事件完整": check_sse(),
         "补充信息更新画像与计划": check_note(),
+        "同一问题命中缓存": check_cache(),
     }
     print(json.dumps(results, ensure_ascii=False, indent=2))
     if not all(results.values()):

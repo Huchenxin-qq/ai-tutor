@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 import os
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from queue import Queue
@@ -30,6 +32,45 @@ RATE_LOCK = threading.Lock()
 def _tutor_options() -> list[dict]:
     """给主导师简报用的自定义导师清单（只给 id / 名字 / 领域，不给它的全部关键词）。"""
     return [{"id": t["id"], "name": t["name"], "domain": t["domain"]} for t in tutors.list_tutors()]
+
+
+_ASK_CACHE: "OrderedDict[str, dict]" = OrderedDict()
+_ASK_CACHE_MAX = 32
+_ZERO_USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cache_hit_tokens": 0, "cache_miss_tokens": 0}
+
+
+def _ask_cache_key(question: str, consent: bool, profile_obj: dict, options: list[dict]) -> str:
+    raw = json.dumps(
+        [question.strip(), bool(consent), profile_obj, [o["id"] for o in options]],
+        ensure_ascii=False, sort_keys=True,
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _cache_get(key: str) -> dict | None:
+    if key not in _ASK_CACHE:
+        return None
+    _ASK_CACHE.move_to_end(key)
+    return copy.deepcopy(_ASK_CACHE[key])
+
+
+def _cache_put(key: str, payload: dict) -> None:
+    _ASK_CACHE[key] = copy.deepcopy(payload)
+    _ASK_CACHE.move_to_end(key)
+    while len(_ASK_CACHE) > _ASK_CACHE_MAX:
+        _ASK_CACHE.popitem(last=False)
+
+
+def _cached_payload(payload: dict) -> dict:
+    """同一问题 + 同一同意状态再问：不调模型、不重复入库。"""
+    cached = copy.deepcopy(payload)
+    cached["cached"] = True
+    cached["usage"] = dict(_ZERO_USAGE)
+    cached["entry"] = None
+    cached["replan"] = None
+    if cached.get("salience"):
+        cached["salience"] = {**cached["salience"], "reason": "命中缓存（同一问题 + 同一同意状态），未重复入库"}
+    return cached
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -110,9 +151,14 @@ class Handler(SimpleHTTPRequestHandler):
 
             self._sse("stage", {"text": "正在生成简报"})
             p = profile.load_profile() or {}
-            ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"])
-            before = llm.usage_snapshot()
             options = _tutor_options()
+            cache_key = _ask_cache_key(q, bool(data.get("consent_sensitive")), p, options)
+            cached = _cache_get(cache_key)
+            if cached:
+                self._sse("done", _cached_payload(cached))
+                return
+            ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"], limit=4)
+            before = llm.usage_snapshot()
             names = {t["id"]: t["name"] for t in options}
             brief = brief_mod.build(q, p, ctx, api_key=key, tutor_options=options)
             brief["role_names"] = names
@@ -123,13 +169,14 @@ class Handler(SimpleHTTPRequestHandler):
 
             def work(role: str) -> None:
                 try:
+                    role_ctx = router.context_for_role(role, ctx)
                     if role in router.ROLE_ORDER:
-                        text = router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx, api_key=key)
+                        text = router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx, api_key=key)
                         text = tutors.absorb_role_answer(role, q, text)
                     else:
                         text = tutors.ask_tutor(
                             role, q, api_key=key, brief=brief["summary"],
-                            task=brief["tasks"].get(role, ""), context=ctx,
+                            task=brief["tasks"].get(role, ""), context=role_ctx,
                         )["answer"]
                     box.put(("role", role, text))
                 except Exception as exc:  # noqa: BLE001
@@ -158,21 +205,20 @@ class Handler(SimpleHTTPRequestHandler):
             plan_update = self._auto_replan(p, key)
             if plan_update:
                 self._sse("replan", {"plan": plan_update})
-            self._sse(
-                "done",
-                {
-                    "roles": roles,
-                    "classification": c,
-                    "salience": s,
-                    "context": ctx,
-                    "answers": answers,
-                    "summary": router.aggregate(answers, names) if answers else "",
-                    "role_names": names,
-                    "entry": entry,
-                    "replan": plan_update,
-                    "usage": llm.usage_delta(before),
-                },
-            )
+            done_payload = {
+                "roles": roles,
+                "classification": c,
+                "salience": s,
+                "context": ctx,
+                "answers": answers,
+                "summary": router.aggregate(answers, names) if answers else "",
+                "role_names": names,
+                "entry": entry,
+                "replan": plan_update,
+                "usage": llm.usage_delta(before),
+            }
+            _cache_put(cache_key, done_payload)
+            self._sse("done", done_payload)
         except Exception as exc:  # noqa: BLE001
             try:
                 self._sse("error", {"message": str(exc)})
@@ -184,7 +230,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not p or not plan.question_replan_due():
             return None
         try:
-            signals = plan.recent_questions(12)
+            signals = plan.recent_questions(6)
             text = plan.replan_from_questions(p, signals, plan.load_plan(), api_key=key)
             meta = plan.save_plan(
                 text, reason=f"按最近 {len(signals)} 条提问重排", qa_seen=plan.qa_count()
@@ -286,20 +332,25 @@ class Handler(SimpleHTTPRequestHandler):
                         }
                     )
                 p = profile.load_profile() or {}
-                ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"])
-                before = llm.usage_snapshot()
                 options = _tutor_options()
+                cache_key = _ask_cache_key(q, bool(data.get("consent_sensitive")), p, options)
+                cached = _cache_get(cache_key)
+                if cached:
+                    return self._json(_cached_payload(cached))
+                ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"], limit=4)
+                before = llm.usage_snapshot()
                 names = {t["id"]: t["name"] for t in options}
                 brief = brief_mod.build(q, p, ctx, api_key=key, tutor_options=options)
                 brief["role_names"] = names
                 roles = brief["roles"] or router.route(q) or ["subject"]
 
                 def answer(role: str):
+                    role_ctx = router.context_for_role(role, ctx)
                     if role in router.ROLE_ORDER:
-                        return role, router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), ctx, api_key=key)
+                        return role, router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx, api_key=key)
                     return role, tutors.ask_tutor(
                         role, q, api_key=key, brief=brief["summary"],
-                        task=brief["tasks"].get(role, ""), context=ctx,
+                        task=brief["tasks"].get(role, ""), context=role_ctx,
                     )
 
                 with ThreadPoolExecutor(max_workers=max(1, len(roles))) as pool:
@@ -318,21 +369,21 @@ class Handler(SimpleHTTPRequestHandler):
                         "qa", c["category"], c["tags"] or router.tags_for(q, roles), "normal", q, tier=s["tier"]
                     )
                 plan_update = self._auto_replan(p, key)
-                return self._json(
-                    {
-                        "roles": roles,
-                        "classification": c,
-                        "salience": s,
-                        "brief": brief,
-                        "context": ctx,
-                        "answers": answers,
-                        "summary": router.aggregate(answers, names),
-                        "role_names": names,
-                        "entry": entry,
-                        "replan": plan_update,
-                        "usage": llm.usage_delta(before),
-                    }
-                )
+                payload = {
+                    "roles": roles,
+                    "classification": c,
+                    "salience": s,
+                    "brief": brief,
+                    "context": ctx,
+                    "answers": answers,
+                    "summary": router.aggregate(answers, names),
+                    "role_names": names,
+                    "entry": entry,
+                    "replan": plan_update,
+                    "usage": llm.usage_delta(before),
+                }
+                _cache_put(cache_key, payload)
+                return self._json(payload)
             if path == "/api/note":
                 text = (data.get("text") or "").strip()
                 if len(text) < 4:
@@ -357,23 +408,27 @@ class Handler(SimpleHTTPRequestHandler):
                 entry = memory.add("self", c["category"], tags, sensitivity, text, tier=s["tier"])
                 p = profile.load_profile()
                 update = {"profile": p, "changes": [], "reason": "还没有画像，先做问卷"}
-                if p:
-                    update = profile.update_from_text(p, text, api_key=key)
                 plan_update = None
-                if data.get("replan", True) and plan.load_plan() and update.get("profile"):
-                    try:
-                        signals = plan.recent_signals(12)
-                        new_text = plan.replan_from_questions(
-                            update["profile"], signals, plan.load_plan(), api_key=key
-                        )
-                        plan_update = {
-                            "text": new_text,
-                            **plan.save_plan(
-                                new_text, reason="信息录入后重排", qa_seen=plan.qa_count()
-                            ),
-                        }
-                    except Exception as exc:  # noqa: BLE001
-                        plan_update = {"error": str(exc)}
+                if p:
+                    want_replan = bool(data.get("replan", True)) and bool(plan.load_plan())
+                    if want_replan:
+                        try:
+                            # 一次调用同时拿回「画像更新 + 计划变化」，省掉原来的第二次模型调用
+                            update = profile.update_with_plan(
+                                p, text, plan.recent_signals(8), plan.load_plan() or "", api_key=key
+                            )
+                            plan_change = (update.get("plan_change") or "").strip()
+                            if plan_change:
+                                plan_update = {
+                                    "text": plan_change,
+                                    **plan.save_plan(
+                                        plan_change, reason="信息录入后重排（画像+计划一次调用）", qa_seen=plan.qa_count()
+                                    ),
+                                }
+                        except Exception as exc:  # noqa: BLE001
+                            plan_update = {"error": str(exc)}
+                    else:
+                        update = profile.update_from_text(p, text, api_key=key)
                 return self._json(
                     {
                         "entry": entry,

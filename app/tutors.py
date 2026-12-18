@@ -20,9 +20,9 @@ TUTORS = os.path.join(DATA, "tutors.json")
 
 SKILLS = [
     {"id": "study-coach", "name": "study-coach（诊断 → 计划 → 复盘）",
-     "path": os.path.join(BASE, ".thirdparty", "study-coach.SKILL.md")},
+     "path": os.path.join(BASE, "skills", "tutor_study_coach.md")},
     {"id": "bloom-tutor", "name": "bloom-tutor（苏格拉底式提问）",
-     "path": os.path.join(BASE, ".thirdparty", "bloom.SKILL.md")},
+     "path": os.path.join(BASE, "skills", "tutor_bloom.md")},
     {"id": "subject", "name": "subject（学科教学）",
      "path": os.path.join(BASE, "skills", "subject.md")},
     {"id": "planner", "name": "planner（学习计划）",
@@ -338,7 +338,7 @@ def ask_tutor(
             f"【可用经历】\n{ctx or '（无）'}\n"
             f"【用户问题】{question}"
         )
-    raw = llm.chat(system_prompt(tutor), user, temperature=0.5, max_tokens=1800, api_key=api_key)
+    raw = llm.chat(system_prompt(tutor), user, temperature=0.5, max_tokens=1400, api_key=api_key)
     q_words, methods, answer = parse_keywords(raw)
     if not q_words:
         q_words = fallback_keywords(question)

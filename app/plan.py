@@ -143,9 +143,9 @@ def replan_from_questions(
     user = (
         "画像：\n"
         + json.dumps(profile, ensure_ascii=False, indent=2)
-        + "\n\n最近提问：\n"
-        + "\n".join(f"- {q['date']} {q['text']}（标签：{','.join(q['tags'])}）" for q in questions)
+        + "\n\n最近提问（只给摘要，控制 token）：\n"
+        + "\n".join(f"- {q['date']} {str(q['text'])[:60]}（标签：{','.join(q['tags'])}）" for q in questions)
         + "\n\n原计划（只调整它，不必重复）：\n"
-        + (previous or "（无）")[:3000]
+        + (previous or "（无）")[:1500]
     )
-    return llm.chat(system, user, temperature=0.4, max_tokens=2500, api_key=api_key)
+    return llm.chat(system, user, temperature=0.4, max_tokens=1200, api_key=api_key)

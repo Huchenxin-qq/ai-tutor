@@ -82,20 +82,8 @@ def _parse_json(raw: str) -> dict:
     return json.loads(text)
 
 
-def update_from_text(profile: dict, text: str, api_key: str | None = None) -> dict:
-    """用模型从一段新信息里抽取画像更新，只落在既有字段与既有取值上。"""
-    with open(os.path.join(BASE, "skills", "profile_update.md"), encoding="utf-8") as fh:
-        system = fh.read()
-    user = "当前画像：\n" + json.dumps(profile, ensure_ascii=False, indent=2) + "\n\n新信息：" + text
-    try:
-        data = _parse_json(llm.chat(system, user, temperature=0, max_tokens=800, api_key=api_key))
-    except Exception as exc:  # noqa: BLE001
-        return {"profile": profile, "changes": [], "reason": f"画像未更新：{exc}", "source": "fallback"}
-
-    updates = data.get("updates") if isinstance(data, dict) else None
-    if not isinstance(updates, dict):
-        return {"profile": profile, "changes": [], "reason": "画像未更新：返回格式异常", "source": "fallback"}
-
+def apply_updates(profile: dict, updates: dict) -> list[dict]:
+    """把模型给出的字段更新落到画像上；只认既有字段与既有取值。返回变化列表。"""
     options = field_options()
     changes: list[dict] = []
     for field, value in updates.items():
@@ -125,8 +113,66 @@ def update_from_text(profile: dict, text: str, api_key: str | None = None) -> di
             if item != before:
                 profile[field] = item
                 changes.append({"field": field, "before": before, "after": item})
+    return changes
+
+
+def update_from_text(profile: dict, text: str, api_key: str | None = None) -> dict:
+    """用模型从一段新信息里抽取画像更新，只落在既有字段与既有取值上。"""
+    with open(os.path.join(BASE, "skills", "profile_update.md"), encoding="utf-8") as fh:
+        system = fh.read()
+    user = "当前画像：\n" + json.dumps(profile, ensure_ascii=False, indent=2) + "\n\n新信息：" + text
+    try:
+        data = _parse_json(llm.chat(system, user, temperature=0, max_tokens=800, api_key=api_key))
+    except Exception as exc:  # noqa: BLE001
+        return {"profile": profile, "changes": [], "reason": f"画像未更新：{exc}", "source": "fallback"}
+
+    updates = data.get("updates") if isinstance(data, dict) else None
+    if not isinstance(updates, dict):
+        return {"profile": profile, "changes": [], "reason": "画像未更新：返回格式异常", "source": "fallback"}
+
+    changes = apply_updates(profile, updates)
 
     if changes:
         save_profile(profile)
     reason = data.get("reason") or ("已更新画像" if changes else "无可更新信息")
     return {"profile": profile, "changes": changes, "reason": reason, "source": "model"}
+
+
+def update_with_plan(profile: dict, text: str, signals: list[dict], previous: str, api_key: str | None = None) -> dict:
+    """一次模型调用同时返回：画像更新 + 计划变化（省掉原来 提取画像 + 重排 两次调用）。"""
+    with open(os.path.join(BASE, "skills", "note_update.md"), encoding="utf-8") as fh:
+        system = fh.read()
+    user = "当前画像：\n" + json.dumps(profile, ensure_ascii=False, indent=2)
+    if signals:
+        user += "\n\n最近录入（提问/补充，只用于判断关注点变化）：\n" + "\n".join(
+            f"- {q.get('date', '')} {str(q.get('text', ''))[:80]}（标签：{','.join(q.get('tags') or [])}）"
+            for q in signals
+        )
+    if previous:
+        user += "\n\n原计划（只调整它，不要重写整份）：\n" + str(previous)[:1500]
+    user += "\n\n新信息：" + text
+    try:
+        data = _parse_json(llm.chat(system, user, temperature=0.2, max_tokens=900, api_key=api_key))
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "profile": profile, "changes": [], "reason": f"画像未更新：{exc}",
+            "plan_change": "", "source": "fallback",
+        }
+    if not isinstance(data, dict):
+        return {
+            "profile": profile, "changes": [], "reason": "画像未更新：返回格式异常",
+            "plan_change": "", "source": "fallback",
+        }
+    updates = data.get("profile_updates")
+    changes = apply_updates(profile, updates if isinstance(updates, dict) else {})
+    if changes:
+        save_profile(profile)
+    reason = data.get("profile_reason") or ("已更新画像" if changes else "无可更新信息")
+    plan_change = data.get("plan_change")
+    return {
+        "profile": profile,
+        "changes": changes,
+        "reason": reason,
+        "plan_change": plan_change if isinstance(plan_change, str) else "",
+        "source": "model",
+    }

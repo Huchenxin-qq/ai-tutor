@@ -467,6 +467,12 @@ function renderChat(data) {
     usage.textContent = `本次 ${data.usage.calls} 次调用 · 输入 ${data.usage.prompt_tokens} / 输出 ${data.usage.completion_tokens} tokens`
       + (cacheHit ? ` · 缓存命中 ${cacheHit} tokens` : "");
     root.appendChild(usage);
+    if (data.cached) {
+      const cachedLine = document.createElement("p");
+      cachedLine.className = "entry";
+      cachedLine.textContent = "命中缓存：同一问题 + 同一同意状态，未调用模型、未重复入库";
+      root.appendChild(cachedLine);
+    }
   }
 }
 
@@ -615,7 +621,10 @@ $("#submit-quiz").addEventListener("click", async () => {
 
 $("#gen-plan").addEventListener("click", async () => {
   const box = $("#plan-box");
+  const button = $("#gen-plan");
   try {
+    button.disabled = true;
+    button.textContent = "生成中…";
     box.className = "card";
     box.textContent = "生成中…";
     const data = await api("/api/plan", {});
@@ -624,6 +633,9 @@ $("#gen-plan").addEventListener("click", async () => {
     renderTimeline(state.plan, checkinEntries);
   } catch (err) {
     box.textContent = err.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "生成学习计划";
   }
 });
 
@@ -689,7 +701,10 @@ $("#ask").addEventListener("click", async () => {
   const question = $("#question").value.trim();
   if (!question) return;
   const consent = $("#consent").checked;
+  const button = $("#ask");
   try {
+    button.disabled = true;
+    button.textContent = "回答中…";
     await askStream(question, consent);
   } catch (err) {
     try {
@@ -697,6 +712,9 @@ $("#ask").addEventListener("click", async () => {
     } catch (fallbackErr) {
       $("#chat-result").innerHTML = `<p class="msg error">${fallbackErr.message}</p>`;
     }
+  } finally {
+    button.disabled = false;
+    button.textContent = "提问";
   }
 });
 
@@ -909,7 +927,9 @@ function renderTutors() {
 
 $("#create-tutor").addEventListener("click", async () => {
   const msg = $("#tutor-msg");
+  const button = $("#create-tutor");
   try {
+    button.disabled = true;
     msg.className = "msg";
     msg.textContent = "创建中…";
     const data = await api("/api/tutors", {
@@ -928,6 +948,8 @@ $("#create-tutor").addEventListener("click", async () => {
   } catch (err) {
     msg.className = "msg error";
     msg.textContent = err.message;
+  } finally {
+    button.disabled = false;
   }
 });
 

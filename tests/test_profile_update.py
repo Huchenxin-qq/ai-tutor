@@ -65,6 +65,25 @@ class ProfileUpdateTest(TempData):
             result = profile.update_from_text(current, "也在看就业")
         self.assertEqual(result["profile"]["goals"], ["考研", "就业"])
 
+    def test_update_with_plan_is_one_call(self):
+        reply = json.dumps(
+            {
+                "profile_updates": {"weekly_hours": "3-6 小时"},
+                "profile_reason": "时间变少",
+                "plan_change": "【观察】时间变少\n【调整】第 1 周减量\n【下次检查】打卡",
+            },
+            ensure_ascii=False,
+        )
+        signals = [{"date": "2026-12-18", "text": "这周时间少", "tags": ["数学"]}]
+        with patch.object(profile.llm, "chat", return_value=reply) as fake:
+            result = profile.update_with_plan(dict(CURRENT), "每天只有一小时", signals, "原计划正文")
+        self.assertEqual(fake.call_count, 1)
+        self.assertEqual(result["changes"][0]["field"], "weekly_hours")
+        self.assertIn("【观察】", result["plan_change"])
+        user = fake.call_args[0][1]
+        self.assertIn("原计划正文", user)
+        self.assertIn("最近录入", user)
+
 
 if __name__ == "__main__":
     unittest.main()

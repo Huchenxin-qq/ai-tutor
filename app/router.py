@@ -38,7 +38,10 @@ def tags_for(question: str, roles: list[str]) -> list[str]:
 
 
 def context_for(
-    question: str, consent_sensitive: bool = False, extra_tags: list[str] | None = None
+    question: str,
+    consent_sensitive: bool = False,
+    extra_tags: list[str] | None = None,
+    limit: int = 6,
 ) -> list[dict]:
     """检索可用经历。extra_tags 传分类标签，避免规则词表漏掉同义说法。"""
     probe = _normalize(question)
@@ -81,9 +84,25 @@ def context_for(
         item["matched"] = matched
         item["score"] = round(score, 2)
         picked.append(item)
-        if len(picked) >= 6:
+        if len(picked) >= max(1, limit):
             break
     return picked
+
+
+ROLE_TYPES = {
+    "subject": {"subject", "method", "ability", "constraint"},
+    "career": {"goal", "constraint", "ability", "method"},
+    "psychology": {"psychology", "goal", "constraint", "ability"},
+}
+
+
+def context_for_role(role: str, context: list[dict], limit: int = 3) -> list[dict]:
+    """给某个下级导师的切片：只留和它职责相关的类型，再截到 limit 条。"""
+    allowed = ROLE_TYPES.get(role)
+    if not allowed:
+        return list(context)[:limit]
+    picked = [entry for entry in context if entry.get("type") in allowed]
+    return (picked or context)[:limit]
 
 
 def ask_role(
@@ -106,7 +125,7 @@ def ask_role(
         f"【可用经历】\n{ctx or '（无）'}\n"
         f"【用户问题】{question}"
     )
-    return llm.chat(system, user, api_key=api_key)
+    return llm.chat(system, user, max_tokens=1400, api_key=api_key)
 
 
 def aggregate(results: dict[str, str], names: dict[str, str] | None = None) -> str:

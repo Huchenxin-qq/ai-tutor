@@ -82,7 +82,7 @@ def build(
         )
     user += f"\n\n用户问题：{question}"
     try:
-        text = llm.chat(system, user, temperature=0.2, max_tokens=900, api_key=api_key)
+        text = llm.chat(system, user, temperature=0.2, max_tokens=500, api_key=api_key)
         return _parse(text, profile, entries, [t["id"] for t in tutor_options]) or _fallback(question, profile, entries)
     except Exception:  # noqa: BLE001
         return _fallback(question, profile, entries)
