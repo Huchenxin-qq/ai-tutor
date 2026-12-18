@@ -41,9 +41,22 @@ _ASK_CACHE_MAX = 32
 _ZERO_USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cache_hit_tokens": 0, "cache_miss_tokens": 0}
 
 
-def _ask_cache_key(question: str, consent: bool, profile_obj: dict, options: list[dict]) -> str:
+def _ask_cache_key(
+    question: str, consent: bool, profile_obj: dict, options: list[dict], att_sig: str = ""
+) -> str:
     raw = json.dumps(
-        [question.strip(), bool(consent), profile_obj, [o["id"] for o in options]],
+        [question.strip(), bool(consent), profile_obj, [o["id"] for o in options], att_sig],
+        ensure_ascii=False, sort_keys=True,
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _att_sig(data: dict) -> str:
+    """有附件时给缓存 key 加一个指纹，避免「同问题不同图」误命中。"""
+    if not (data.get("images") or data.get("files")):
+        return ""
+    raw = json.dumps(
+        [data.get("images") or [], data.get("files") or [], bool(data.get("rich_layout"))],
         ensure_ascii=False, sort_keys=True,
     )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -126,6 +139,14 @@ class Handler(SimpleHTTPRequestHandler):
         q = (data.get("question") or "").strip()
         if not q:
             return self._json({"error": "问题不能为空"}, 400)
+        key = self._user_key()
+        try:
+            att = attachments.prepare(
+                data.get("images") or [], data.get("files") or [], api_key=key,
+                rich=bool(data.get("rich_layout")), mock=not llm.live_ready(key),
+            )
+        except (ValueError, RuntimeError) as exc:
+            return self._json({"error": str(exc)}, 400)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
@@ -133,9 +154,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
         try:
-            key = self._user_key()
             q_class = classify.classify(q, hotness.tag_counts(), api_key=key)
             q_sal = salience.decide(q, q_class["tags"], "qa")
+            if (att["images"] or att["files"]) and q_sal["tier"] == "skip":
+                q_sal = {**q_sal, "tier": "minor", "reason": "随附了材料，按次要层入库"}
             if q_sal["tier"] == "skip":
                 self._sse(
                     "done",
@@ -156,7 +178,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._sse("stage", {"text": "正在生成简报"})
             p = profile.load_profile() or {}
             options = _tutor_options()
-            cache_key = _ask_cache_key(q, bool(data.get("consent_sensitive")), p, options)
+            cache_key = _ask_cache_key(q, bool(data.get("consent_sensitive")), p, options, _att_sig(data))
             cached = _cache_get(cache_key)
             if cached:
                 self._sse("done", _cached_payload(cached))
@@ -164,7 +186,10 @@ class Handler(SimpleHTTPRequestHandler):
             ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"], limit=4)
             before = llm.usage_snapshot()
             names = {t["id"]: t["name"] for t in options}
-            brief = brief_mod.build(q, p, ctx, api_key=key, tutor_options=options)
+            brief = brief_mod.build(
+                q, p, ctx, api_key=key, tutor_options=options,
+                attachments=att["parts"], extra_text=att["extra_text"],
+            )
             brief["role_names"] = names
             self._sse("brief", brief)
 
@@ -176,38 +201,49 @@ class Handler(SimpleHTTPRequestHandler):
                     role_ctx = router.context_for_role(role, ctx)
                     if role in router.ROLE_ORDER:
                         system, user = router.role_prompt(
-                            role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx
+                            role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx,
+                            extra_text=att["extra_text"],
                         )
                         full = ""
                         try:
-                            for delta in llm.chat_stream(system, user, max_tokens=2200, api_key=key):
+                            for delta in llm.chat_stream(
+                                system, user, max_tokens=2200, api_key=key, attachments=att["parts"]
+                            ):
                                 if delta:
                                     full += delta
                                     box.put(("delta", role, delta))
                         except Exception:  # noqa: BLE001 - 流中途失败：有正文就收下，没正文回退非流式
                             if not full:
-                                full = llm.chat(system, user, max_tokens=2200, api_key=key)
+                                full = llm.chat(system, user, max_tokens=2200, api_key=key, attachments=att["parts"])
                                 box.put(("delta", role, full))
                         if not full.strip():
-                            full = llm.chat(system, user, max_tokens=2200, api_key=key)
+                            full = llm.chat(system, user, max_tokens=2200, api_key=key, attachments=att["parts"])
                             box.put(("delta", role, full))
                         text = tutors.absorb_role_answer(role, q, full)
                     else:
                         system, user = tutors.tutor_prompt(
                             role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx
                         )
+                        if att["extra_text"]:
+                            user += att["extra_text"]
                         full = ""
                         try:
-                            for delta in llm.chat_stream(system, user, temperature=0.5, max_tokens=2200, api_key=key):
+                            for delta in llm.chat_stream(
+                                system, user, temperature=0.5, max_tokens=2200, api_key=key, attachments=att["parts"]
+                            ):
                                 if delta:
                                     full += delta
                                     box.put(("delta", role, delta))
                         except Exception:  # noqa: BLE001
                             if not full:
-                                full = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=key)
+                                full = llm.chat(
+                                    system, user, temperature=0.5, max_tokens=2200, api_key=key, attachments=att["parts"]
+                                )
                                 box.put(("delta", role, full))
                         if not full.strip():
-                            full = llm.chat(system, user, temperature=0.5, max_tokens=2200, api_key=key)
+                            full = llm.chat(
+                                system, user, temperature=0.5, max_tokens=2200, api_key=key, attachments=att["parts"]
+                            )
                             box.put(("delta", role, full))
                         text = tutors.finish_tutor_answer(role, q, full)["answer"]
                     box.put(("role", role, text))
@@ -253,6 +289,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "role_names": names,
                 "entry": entry,
                 "replan": plan_update,
+                "attachments": {"images": att["images"], "files": att["files"]},
                 "usage": llm.usage_delta(before),
             }
             _cache_put(cache_key, done_payload)
@@ -429,8 +466,17 @@ class Handler(SimpleHTTPRequestHandler):
                 if not q:
                     return self._json({"error": "问题不能为空"}, 400)
                 key = self._user_key()
+                try:
+                    att = attachments.prepare(
+                        data.get("images") or [], data.get("files") or [], api_key=key,
+                        rich=bool(data.get("rich_layout")), mock=not llm.live_ready(key),
+                    )
+                except (ValueError, RuntimeError) as exc:
+                    return self._json({"error": str(exc)}, 400)
                 q_class = classify.classify(q, hotness.tag_counts(), api_key=key)
                 q_sal = salience.decide(q, q_class["tags"], "qa")
+                if (att["images"] or att["files"]) and q_sal["tier"] == "skip":
+                    q_sal = {**q_sal, "tier": "minor", "reason": "随附了材料，按次要层入库"}
                 if q_sal["tier"] == "skip":
                     return self._json(
                         {
@@ -447,24 +493,31 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                 p = profile.load_profile() or {}
                 options = _tutor_options()
-                cache_key = _ask_cache_key(q, bool(data.get("consent_sensitive")), p, options)
+                cache_key = _ask_cache_key(q, bool(data.get("consent_sensitive")), p, options, _att_sig(data))
                 cached = _cache_get(cache_key)
                 if cached:
                     return self._json(_cached_payload(cached))
                 ctx = router.context_for(q, bool(data.get("consent_sensitive")), q_class["tags"], limit=4)
                 before = llm.usage_snapshot()
                 names = {t["id"]: t["name"] for t in options}
-                brief = brief_mod.build(q, p, ctx, api_key=key, tutor_options=options)
+                brief = brief_mod.build(
+                    q, p, ctx, api_key=key, tutor_options=options,
+                    attachments=att["parts"], extra_text=att["extra_text"],
+                )
                 brief["role_names"] = names
                 roles = brief["roles"] or router.route(q) or ["subject"]
 
                 def answer(role: str):
                     role_ctx = router.context_for_role(role, ctx)
                     if role in router.ROLE_ORDER:
-                        return role, router.ask_role(role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx, api_key=key)
+                        return role, router.ask_role(
+                            role, q, brief["summary"], brief["tasks"].get(role, ""), role_ctx,
+                            api_key=key, attachments=att["parts"], extra_text=att["extra_text"],
+                        )
                     return role, tutors.ask_tutor(
                         role, q, api_key=key, brief=brief["summary"],
                         task=brief["tasks"].get(role, ""), context=role_ctx,
+                        attachments=att["parts"], extra_text=att["extra_text"],
                     )
 
                 with ThreadPoolExecutor(max_workers=max(1, len(roles))) as pool:
@@ -494,6 +547,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "role_names": names,
                     "entry": entry,
                     "replan": plan_update,
+                    "attachments": {"images": att["images"], "files": att["files"]},
                     "usage": llm.usage_delta(before),
                 }
                 _cache_put(cache_key, payload)

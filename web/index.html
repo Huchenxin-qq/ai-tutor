@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -78,6 +78,13 @@
     <section id="tab-chat" class="panel" hidden>
       <p class="hint">试试：「高数极限学不会，还担心考研方向，最近很焦虑」</p>
       <textarea id="question" rows="3" placeholder="把你的问题写在这里…"></textarea>
+      <div class="row attach-row">
+        <label class="check"><input type="file" id="chat-images" multiple accept="image/png,image/jpeg,image/webp,image/gif"> 图片（识图）</label>
+        <label class="check"><input type="file" id="chat-files" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.json,.epub,.mobi"> 文档（文件解析）</label>
+        <label class="check"><input type="checkbox" id="chat-rich"> 文档带图表时做图文解析（更贵）</label>
+      </div>
+      <div id="chat-attach-list" class="chips"></div>
+      <p class="msg" id="chat-caps-msg"></p>
       <div class="actions">
         <button id="ask" class="primary">提问</button>
         <span class="msg">自动路由到学科 / 职业 / 心理，并回写记忆</span>
@@ -196,6 +203,6 @@
 
   <script src="plugins/voice-input.js?v=1"></script>
   <div id="toast-wrap" class="toast-wrap"></div>
-  <script src="app.js?v=24"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>

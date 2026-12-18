@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 from app import memory, router
 
@@ -62,6 +63,23 @@ class RouterTest(TempData):
         self.assertEqual([e["id"] for e in router.context_for_role("theory", sample, limit=2)], [1, 2])
         many = [{"id": i, "type": "subject"} for i in range(5)]
         self.assertEqual(len(router.context_for_role("subject", many, limit=3)), 3)
+
+    def test_role_prompt_extra_text(self):
+        _system, user = router.role_prompt(
+            "subject", "这题怎么做", "简报", "任务", [], extra_text="\n\n【随附材料】图片：a.png"
+        )
+        self.assertIn("【随附材料】", user)
+
+    def test_ask_role_passes_attachments(self):
+        parts = [{"type": "image_url", "image_url": {"url": "data:image/png;base64,xx"}}]
+        with patch.object(router.llm, "chat", return_value="答") as fake:
+            out = router.ask_role(
+                "subject", "看图", "简报", "任务", [], attachments=parts,
+                extra_text="\n\n【随附材料】图片：a.png",
+            )
+        self.assertEqual(out, "答")
+        self.assertEqual(fake.call_args.kwargs.get("attachments"), parts)
+        self.assertIn("【随附材料】", fake.call_args.args[1])
 
 
 if __name__ == "__main__":

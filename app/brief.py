@@ -63,6 +63,8 @@ def build(
     entries: list[dict],
     api_key: str | None = None,
     tutor_options: list[dict] | None = None,
+    attachments: list[dict] | None = None,
+    extra_text: str = "",
 ) -> dict:
     with open(os.path.join(BASE, "skills", "brief.md"), encoding="utf-8") as fh:
         system = fh.read()
@@ -81,8 +83,12 @@ def build(
             f"- {t['id']}：{t['name']}（{t.get('domain', '')}）" for t in tutor_options
         )
     user += f"\n\n用户问题：{question}"
+    if extra_text:
+        user += extra_text
     try:
-        text = llm.chat(system, user, temperature=0.2, max_tokens=500, api_key=api_key)
+        text = llm.chat(
+            system, user, temperature=0.2, max_tokens=500, api_key=api_key, attachments=attachments
+        )
         return _parse(text, profile, entries, [t["id"] for t in tutor_options]) or _fallback(question, profile, entries)
     except Exception:  # noqa: BLE001
         return _fallback(question, profile, entries)

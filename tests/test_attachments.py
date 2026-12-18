@@ -6,7 +6,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from app import attachments, llm
+from app import attachments, brief, llm
 
 from .base import TempData
 
@@ -141,7 +141,7 @@ class AttachmentsTest(TempData):
         self.assertEqual(res["parts"], [{"type": "file", "file_id": "file-api-abc"}])
         self.assertEqual(up.call_args.args[3], "rich_layout_recognition")
         self.assertIn("a.pdf", res["extra_text"])
-        self.assertIn("图文混排", res["extra_text"])
+        self.assertIn("rich_layout_recognition", res["extra_text"])
 
     def test_multipart_order_and_content(self):
         body, ctype = attachments._multipart(
@@ -176,6 +176,17 @@ class AttachmentsTest(TempData):
         reply = llm.mock_reply("【自定义导师设定】你是导师", "看图\n\n【随附材料】图片：图.png")
         self.assertIn("收到随附", reply)
         self.assertIn("【本次关键词】", reply)
+
+    def test_brief_passes_attachments(self):
+        parts = [{"type": "image_url", "image_url": {"url": "data:image/png;base64,xx"}}]
+        reply = "【简报】看图题\n【派给】subject\nsubject：看材料回答"
+        with patch.object(brief.llm, "chat", return_value=reply) as fake:
+            out = brief.build(
+                "看图", {}, [], attachments=parts, extra_text="\n\n【随附材料】图片：a.png"
+            )
+        self.assertEqual(out["roles"], ["subject"])
+        self.assertEqual(fake.call_args.kwargs.get("attachments"), parts)
+        self.assertIn("【随附材料】", fake.call_args.args[1])
 
 
 if __name__ == "__main__":

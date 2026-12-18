@@ -349,13 +349,16 @@ def prepare(images: list | None, files: list | None, api_key: str | None = None,
             extras.append(f"【文档：{name}】（mock 模式：未真正解析，仅演示）")
             continue
         if is_deepseek() and (api_key or llm._server_key()):  # noqa: SLF001
-            purpose = "rich_layout_recognition" if rich else "text_recognition"
+            ext = _ext(name)
+            if ext in TEXT_EXTS or ext in {".xlsx", ".xls", ".epub", ".mobi"}:
+                purpose = "user_data"  # 纯文本/表格/电子书：Files API 用 user_data，不计解析费
+            else:
+                purpose = "rich_layout_recognition" if rich else "text_recognition"
             try:
                 fid = files_upload(name, data, api_key, purpose)
                 parts.append({"type": "file", "file_id": fid})
                 extras.append(
-                    f"【文档：{name}】（已通过 DeepSeek 文件解析上传；"
-                    + ("图文混排" if rich else "仅文字") + "）"
+                    f"【文档：{name}】（已通过 DeepSeek Files API 上传；{purpose}）"
                 )
                 continue
             except (RuntimeError, ValueError):

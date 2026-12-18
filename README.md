@@ -22,7 +22,7 @@
 ```powershell
 python server.py          # 浏览器打开 http://127.0.0.1:8000
 $env:LLM_MOCK="1"; python server.py   # 强制 mock，不花钱、可断网演示
-python -m unittest        # 单元测试（54 个）
+python -m unittest        # 单元测试（57 个）
 node scripts/ui_smoke.js  # 界面冒烟（先起 mock 服务；会改 mock 数据，跑前备份 data/）
 python main.py demo       # 命令行版
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记忆模块（可选）
@@ -38,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 |---|---|
 | 01 问卷 / 02 画像 | 15 题（3 条跳题规则）→ 字段定死的 JSON 画像 |
 | 03 计划 | 阶段计划、版本与原因；四阶段学习路径时间线 |
-| 04 对话 | 主导师简报 + 任务卡 → 学科/职业/心理 + 自定义导师并行 → 仲裁汇总；SSE 流式 |
+| 04 对话 | 主导师简报 + 任务卡 → 学科/职业/心理 + 自定义导师并行 → 仲裁汇总；SSE 流式；可附图片/文档 |
 | 05 打卡 | 可选信号：时长/自评 → 掌握度 → 重排；纯 SVG 掌握度雷达图 |
 | 06 记忆 | 大类 → 标签、core/minor 分级、热点；改标签 / 删除 / 导出 |
 | 07 补充 | 自由文本或上传文档（PDF / Word / PPT / Excel / txt / 图片）自动取文 → 记忆入库 + 画像增量更新 + 可选立即重排 |
@@ -47,11 +47,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 ## 图片 / 文档输入（按所配 API 而定）
 
 - **补充信息**：可上传 PDF / Word(docx) / PPT(pptx) / Excel(xlsx) / txt / md / csv / json / 图片，识别出的文字会填进输入框、可再编辑。Word/PPT/Excel/txt 本地解析（免费）；PDF 与图片走 DeepSeek OCR（1.5 元/千页）。
-- **08 导师提问**：最多 4 张图片 + 3 个文档（单图 ≤8MB、单文档 ≤20MB）。
+- **04 对话 与 08 导师提问**：问题旁都能附最多 4 张图片 + 3 个文档（单图 ≤8MB、单文档 ≤20MB）；04 对话里附件会同时交给主导师（简报/派活）和每个下级导师，08 导师页直接给该导师。
   - 图片：OpenAI 兼容 `image_url`（data URL）；DeepSeek `deepseek-flash` 支持识图，其它模型看自身是否支持视觉；
   - 文档：DeepSeek Files API 解析（`text_recognition`；勾「图文解析」用 `rich_layout_recognition`），模型直接读文档；非 DeepSeek 官方接口回退为本地文字提取（txt/md/docx/pptx/xlsx）；
   - 计费/演示：DeepSeek 文档解析按页计费；没有 Key 或 `LLM_MOCK=1` 时只做演示，不真正识别。
-- 实现：`app/attachments.py`；接口 `POST /api/extract`，`/api/tutor_ask`、`/api/tutor_ask_stream` 新增 `images` / `files` / `rich_layout` 字段。
+- 实现：`app/attachments.py`；接口 `POST /api/extract`，`/api/ask`、`/api/ask_stream`、`/api/tutor_ask`、`/api/tutor_ask_stream` 新增 `images` / `files` / `rich_layout` 字段。
 
 ## 目录
 
@@ -79,9 +79,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 
 ## 测试与质量
 
-- 54 个单元测试：`python -m unittest`（覆盖画像、记忆契约、检索、缓存、流式解析、导师、skill 抓取、附件解析等）；
+- 57 个单元测试：`python -m unittest`（覆盖画像、记忆契约、检索、缓存、流式解析、导师、skill 抓取、附件解析等）；
 - 接口回归：`scripts/check_api.py`（mock，覆盖检索、sensitive 同意、SSE、补充合并调用、回答缓存）；
-- 界面冒烟：`scripts/ui_smoke.js`（Edge 无头跑 11 项主流程，含上传附件与手机端导航）；
+- 界面冒烟：`scripts/ui_smoke.js`（Edge 无头跑 12 项主流程，含上传附件与手机端导航）；
 - GitHub Actions：`.github/workflows/tests.yml` 每次 push 自动跑单元测试（mock，不调用模型、不花钱）。
 
 ## 许可与第三方
@@ -104,7 +104,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 | 记忆与画像 | 分类打标、重要性分级、热度、检索、画像增量更新、C 记忆模块、文件写锁 | `app/classify.py`、`app/salience.py`、`app/hotness.py`、`app/memory.py`、`app/profile.py`、`app/lock.py`、`memory/mem.c` |
 | 自定义导师 | skill × 性格 × 关键词记忆、在线 skill 抓取、内置 skill 精简改编 | `app/tutors.py`、`app/skills_fetch.py`、`skills/tutor_*.md` |
 | 提示词 | 问卷简报、学科/职业/心理、计划、重排、画像更新等版本化提示词 | `skills/*.md` |
-| 测试与验证 | 54 个单元测试、接口回归、真实 API 流式验证、界面冒烟脚本 | `tests/`、`scripts/check_api.py`、`scripts/ui_smoke.js` |
+| 测试与验证 | 57 个单元测试、接口回归、真实 API 流式验证、界面冒烟脚本 | `tests/`、`scripts/check_api.py`、`scripts/ui_smoke.js` |
 | 文档 | 作品介绍 §1–§2（怎么想到、怎么做）、§5（法规伦理）；架构图与踩坑 | `docs/作品介绍.md`、`docs/assets/arch.*` |
 | 仓库与发布 | Gitee、GitHub 镜像、README、MIT LICENSE、GitHub Actions、提交与命名 | `README.md`、`LICENSE`、`.github/` |
 

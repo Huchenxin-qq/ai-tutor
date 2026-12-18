@@ -24,7 +24,7 @@
 - [x] 最大文件约 2.1 MB（`作品介绍.docx`），没有接近 GitHub 100 MB 限制的文件；
 - [x] 两个 MIT 第三方 skill 的原件、LICENSE、`THIRD_PARTY.md` 都在；
 - [x] README 有项目简介、界面预览、快速开始、目录、文档入口、测试与许可；
-- [x] 单元测试 54 个；`.github/workflows/tests.yml` 让 GitHub Actions 每次 push 自动跑（mock，不花钱、不需要 key）；
+- [x] 单元测试 57 个；`.github/workflows/tests.yml` 让 GitHub Actions 每次 push 自动跑（mock，不花钱、不需要 key）；
 - [ ] **仓库要 Public**（私有仓库老师打不开，影响验收/给分）；
 - [ ] 仓库名建议 `ai-tutor`（与 Gitee 一致）；
 - [x] 根目录 LICENSE：已加 **MIT**（`LICENSE`，© 2026 胡晨鑫、艾义欣）；第三方 MIT 声明保留；

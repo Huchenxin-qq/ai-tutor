@@ -228,6 +228,27 @@ async function main() {
     if (!res.includes("quiz.png") || !res.includes("笔记.txt")) throw new Error("导师结果没有显示附件名：" + res.slice(0, 120));
   });
 
+  await step("04 对话上传图片/文档（mock 流式）", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ai-tutor-ui-chat-"));
+    const txtPath = path.join(tmp, "资料.txt");
+    fs.writeFileSync(txtPath, "极限定义没看懂，约分总出错", "utf8");
+    const pngPath = path.join(__dirname, "..", "docs", "assets", "quiz.png");
+    await evaluate(cdp, `document.querySelector('.steps button[data-tab="chat"]').click()`);
+    await sleep(400);
+    await setFiles("#chat-images", [pngPath]);
+    await setFiles("#chat-files", [txtPath]);
+    await waitFor(cdp, `document.querySelectorAll("#chat-attach-list .attach-chip").length >= 2`, 10000);
+    await evaluate(
+      cdp,
+      `(() => { const q = document.querySelector("#question"); q.value = "帮我看看这张图和这份资料"; q.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("#ask").click(); return true; })()`
+    );
+    await waitFor(cdp, `document.querySelector("#chat-result").textContent.includes("随附材料")`, 30000);
+    const res = await evaluate(cdp, `document.querySelector("#chat-result").textContent`);
+    if (!res.includes("quiz.png") || !res.includes("资料.txt")) throw new Error("主对话没有显示附件：" + res.slice(0, 120));
+    const blocks = await evaluate(cdp, `document.querySelectorAll("#chat-result .role-block").length`);
+    if (blocks < 1) throw new Error("主对话没有回答");
+  });
+
   await step("自定义确认框 + toast", async () => {
     await evaluate(cdp, `window.__confirmResult = null; askConfirm("冒烟测试：确认？").then((v) => { window.__confirmResult = v; }); true`);
     await waitFor(cdp, `document.querySelector(".confirm-overlay")`);

@@ -2,7 +2,7 @@ const state = {
   questions: [], profile: null, plan: null, mastery: [], mock: true,
   model: "deepseek-chat", rating: "半懂",
   tutors: [], tutorSkills: [], activeTutor: null, roleMemory: [], personas: [],
-  caps: null, noteFiles: [], tutorImages: [], tutorFiles: [],
+  caps: null, noteFiles: [], tutorImages: [], tutorFiles: [], chatImages: [], chatFiles: [],
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -112,16 +112,39 @@ function renderTutorAttachments() {
   });
 }
 
+function renderChatAttachments() {
+  const box = $("#chat-attach-list");
+  if (!box) return;
+  const items = [
+    ...state.chatImages.map((f, i) => ({ kind: "image", f, i })),
+    ...state.chatFiles.map((f, i) => ({ kind: "file", f, i })),
+  ];
+  box.innerHTML = items.map((it) =>
+    `<span class="chip attach-chip" data-kind="${it.kind}" data-i="${it.i}" title="点击移除">${it.kind === "image" ? "🖼 " : "📄 "}${esc(it.f.name)} ×</span>`
+  ).join("");
+  box.querySelectorAll(".attach-chip").forEach((el) => {
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.i);
+      if (el.dataset.kind === "image") state.chatImages.splice(i, 1);
+      else state.chatFiles.splice(i, 1);
+      renderChatAttachments();
+    });
+  });
+}
+
 function renderTutorCaps() {
-  const el = $("#tutor-caps-msg");
-  if (!el) return;
   const c = state.caps || {};
+  let text;
   if (state.mock) {
-    el.textContent = "当前是 mock 模式：图片/文档只做演示，不真正识别；配上 Key 后按 API 能力启用。";
+    text = "当前是 mock 模式：图片/文档只做演示，不真正识别；配上 Key 后按 API 能力启用。";
   } else if (c.deepseek) {
-    el.textContent = "当前 API：DeepSeek 官方接口 —— 支持图片识图（deepseek-flash）与文档文件解析（PDF/Word/PPT/Excel/txt/图片，按页计费）；文档带图表时勾「图文解析」。";
+    text = "当前 API：DeepSeek 官方接口 —— 支持图片识图（deepseek-flash）与文档文件解析（PDF/Word/PPT/Excel/txt/图片，按页计费）；文档带图表时勾「图文解析」。";
   } else {
-    el.textContent = "当前 API 非 DeepSeek 官方接口：图片取决于模型是否支持视觉；文档只做本地文字提取（txt/md/docx/pptx/xlsx），PDF 请转成 Word/txt 或换 DeepSeek 官方 API。";
+    text = "当前 API 非 DeepSeek 官方接口：图片取决于模型是否支持视觉；文档只做本地文字提取（txt/md/docx/pptx/xlsx），PDF 请转成 Word/txt 或换 DeepSeek 官方 API。";
+  }
+  for (const id of ["#tutor-caps-msg", "#chat-caps-msg"]) {
+    const el = $(id);
+    if (el) el.textContent = text;
   }
 }
 
@@ -575,6 +598,17 @@ function renderChat(data) {
     root.appendChild(skipped);
   }
 
+  const att = data.attachments || {};
+  if ((att.images && att.images.length) || (att.files && att.files.length)) {
+    const bits = [];
+    if (att.images && att.images.length) bits.push("图片 " + att.images.map(esc).join("、"));
+    if (att.files && att.files.length) bits.push("文档 " + att.files.map(esc).join("、"));
+    const line = document.createElement("p");
+    line.className = "entry";
+    line.textContent = "随附材料：" + bits.join("；");
+    root.appendChild(line);
+  }
+
   if (data.usage) {
     const usage = document.createElement("p");
     usage.className = "entry";
@@ -765,7 +799,7 @@ $("#gen-plan").addEventListener("click", async () => {
   }
 });
 
-async function askStream(question, consent) {
+async function askStream(question, consent, extra) {
   const root = $("#chat-result");
   const data = { roles: [], answers: {}, context: [], brief: null, classification: null };
   root.innerHTML = '<p class="hint">连接中…</p>';
@@ -777,7 +811,7 @@ async function askStream(question, consent) {
   const res = await fetch("/api/ask_stream", {
     method: "POST",
     headers,
-    body: JSON.stringify({ question, consent_sensitive: consent }),
+    body: JSON.stringify({ question, consent_sensitive: consent, ...(extra || {}) }),
   });
   if (!res.ok || !res.body) throw new Error("流式接口不可用");
 
@@ -832,20 +866,48 @@ $("#ask").addEventListener("click", async () => {
   if (!question) return;
   const consent = $("#consent").checked;
   const button = $("#ask");
+  const attPayload = { images: [], files: [], rich_layout: $("#chat-rich").checked };
   try {
     button.disabled = true;
     button.textContent = "回答中…";
-    await askStream(question, consent);
+    for (const f of state.chatImages) attPayload.images.push({ name: f.name, data: await fileToBase64(f) });
+    for (const f of state.chatFiles) attPayload.files.push({ name: f.name, data: await fileToBase64(f) });
+    await askStream(question, consent, attPayload);
+    state.chatImages = [];
+    state.chatFiles = [];
+    renderChatAttachments();
   } catch (err) {
     try {
-      renderChat(await api("/api/ask", { question, consent_sensitive: consent }));
+      renderChat(await api("/api/ask", { question, consent_sensitive: consent, ...attPayload }));
     } catch (fallbackErr) {
-      $("#chat-result").innerHTML = `<p class="msg error">${fallbackErr.message}</p>`;
+      $("#chat-result").innerHTML = `<p class="msg error">${esc(fallbackErr.message)}</p>`;
     }
   } finally {
     button.disabled = false;
     button.textContent = "提问";
   }
+});
+
+$("#chat-images").addEventListener("change", (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  for (const f of files) {
+    if (state.chatImages.length >= 4) { toast("最多附带 4 张图片", "error"); break; }
+    if (f.size > 8 * 1024 * 1024) { toast(`《${f.name}》超过 8MB，换小一点的图片`, "error"); continue; }
+    state.chatImages.push(f);
+  }
+  renderChatAttachments();
+});
+
+$("#chat-files").addEventListener("change", (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  for (const f of files) {
+    if (state.chatFiles.length >= 3) { toast("最多附带 3 个文档", "error"); break; }
+    if (f.size > 20 * 1024 * 1024) { toast(`《${f.name}》超过 20MB，换小一点的文档`, "error"); continue; }
+    state.chatFiles.push(f);
+  }
+  renderChatAttachments();
 });
 
 $("#clear-profile").addEventListener("click", async () => {

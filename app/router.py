@@ -105,7 +105,9 @@ def context_for_role(role: str, context: list[dict], limit: int = 3) -> list[dic
     return (picked or context)[:limit]
 
 
-def role_prompt(role: str, question: str, summary: str, task: str, context: list[dict]) -> tuple[str, str]:
+def role_prompt(
+    role: str, question: str, summary: str, task: str, context: list[dict], extra_text: str = ""
+) -> tuple[str, str]:
     """内置下级导师的 system / user 提示词（ask_role 与流式调用共用）。"""
     with open(os.path.join(BASE, "skills", f"{role}.md"), encoding="utf-8") as fh:
         system = fh.read()
@@ -124,14 +126,23 @@ def role_prompt(role: str, question: str, summary: str, task: str, context: list
         f"【可用经历】\n{ctx or '（无）'}\n"
         f"【用户问题】{question}"
     )
+    if extra_text:
+        user += extra_text
     return system, user
 
 
 def ask_role(
-    role: str, question: str, summary: str, task: str, context: list[dict], api_key: str | None = None
+    role: str,
+    question: str,
+    summary: str,
+    task: str,
+    context: list[dict],
+    api_key: str | None = None,
+    attachments: list[dict] | None = None,
+    extra_text: str = "",
 ) -> str:
-    system, user = role_prompt(role, question, summary, task, context)
-    return llm.chat(system, user, max_tokens=2200, api_key=api_key)
+    system, user = role_prompt(role, question, summary, task, context, extra_text=extra_text)
+    return llm.chat(system, user, max_tokens=2200, api_key=api_key, attachments=attachments)
 
 
 def aggregate(results: dict[str, str], names: dict[str, str] | None = None) -> str:
