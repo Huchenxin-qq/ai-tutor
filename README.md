@@ -80,6 +80,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 - 交接与分工：`docs/项目进度与交接.md`、`docs/任务分配总表.md`
 - AI 参与说明：`docs/作品介绍.md` §3.3
 - 文档索引：`docs/README.md`；GitHub 上传核对：`docs/GitHub上传核对.md`
+- 学习/使用说明（前端·后端·怎么用）：`docs/前端后端与使用说明.md`
 
 ## 测试与质量
 
