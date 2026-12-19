@@ -10,11 +10,12 @@ from datetime import date, datetime
 
 from . import lock
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(BASE, "data")
-SEED = os.path.join(DATA, "seed", "experiences.txt")
-LIVE = os.path.join(DATA, "experiences.txt")
-EXE = os.path.join(BASE, "memory", "mem.exe")
+from paths import data_dir, resource_path
+
+DATA = str(data_dir())
+SEED = str(data_dir() / "seed" / "experiences.txt")
+LIVE = str(data_dir() / "experiences.txt")
+EXE = str(resource_path("memory") / "mem.exe")
 
 
 def ensure_data() -> None:

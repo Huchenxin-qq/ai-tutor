@@ -8,10 +8,11 @@ import re
 
 from . import llm, lock
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(BASE, "data")
-SEED = os.path.join(DATA, "seed")
-PROFILE = os.path.join(DATA, "profile.json")
+from paths import data_dir, resource_path
+
+DATA = str(data_dir())
+SEED = str(data_dir() / "seed")
+PROFILE = str(data_dir() / "profile.json")
 
 
 def load_questionnaire() -> list[dict]:
@@ -118,7 +119,7 @@ def apply_updates(profile: dict, updates: dict) -> list[dict]:
 
 def update_from_text(profile: dict, text: str, api_key: str | None = None) -> dict:
     """用模型从一段新信息里抽取画像更新，只落在既有字段与既有取值上。"""
-    with open(os.path.join(BASE, "skills", "profile_update.md"), encoding="utf-8") as fh:
+    with open(resource_path("skills") / "profile_update.md", encoding="utf-8") as fh:
         system = fh.read()
     user = "当前画像：\n" + json.dumps(profile, ensure_ascii=False, indent=2) + "\n\n新信息：" + text
     try:
@@ -140,7 +141,7 @@ def update_from_text(profile: dict, text: str, api_key: str | None = None) -> di
 
 def update_with_plan(profile: dict, text: str, signals: list[dict], previous: str, api_key: str | None = None) -> dict:
     """一次模型调用同时返回：画像更新 + 计划变化（省掉原来 提取画像 + 重排 两次调用）。"""
-    with open(os.path.join(BASE, "skills", "note_update.md"), encoding="utf-8") as fh:
+    with open(resource_path("skills") / "note_update.md", encoding="utf-8") as fh:
         system = fh.read()
     user = "当前画像：\n" + json.dumps(profile, ensure_ascii=False, indent=2)
     if signals:

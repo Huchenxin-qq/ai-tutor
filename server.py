@@ -8,6 +8,8 @@ import hashlib
 import json
 import mimetypes
 import os
+import shutil
+import sys
 import time
 from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
@@ -18,9 +20,9 @@ from urllib.parse import urlparse
 
 from app import attachments, brief as brief_mod
 from app import classify, hotness, llm, mastery, memory, plan, profile, router, salience, skills_fetch, tutors
+from paths import data_dir, open_browser, resource_path
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-WEB = os.path.join(BASE, "web")
+WEB = str(resource_path("web"))
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
 RATE: dict[str, deque] = {}
 RATE_LOCK = None
@@ -34,6 +36,39 @@ RATE_LOCK = threading.Lock()
 def _tutor_options() -> list[dict]:
     """给主导师简报用的自定义导师清单（只给 id / 名字 / 领域，不给它的全部关键词）。"""
     return [{"id": t["id"], "name": t["name"], "domain": t["domain"]} for t in tutors.list_tutors()]
+
+
+def _bootstrap_resource_data() -> None:
+    """首次运行：把打包进只读资源的种子/题库/分类表复制到可写 data/（已存在则不覆盖）。"""
+    data = data_dir()
+    for rel in ("data/seed/experiences.txt", "data/seed/questionnaire.json", "data/taxonomy.json"):
+        src = resource_path(rel)
+        if not src.exists():
+            continue
+        dst = data / rel[len("data/"):]
+        if dst.exists():
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+
+
+def _ensure_ssl_certs() -> None:
+    """打包后 OpenSSL 默认 CA 路径可能失效（如 MSYS2 构建）→ 用随包 CA bundle 兜底。"""
+    if os.environ.get("SSL_CERT_FILE"):
+        return
+    try:
+        import ssl
+        if ssl.create_default_context().cert_store_stats().get("x509_ca", 0) > 0:
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    for cand in (
+        os.path.join(str(resource_path("certs")), "ca-bundle.pem"),
+        os.path.join(os.path.dirname(sys.executable), "certs", "ca-bundle.pem"),
+    ):
+        if os.path.isfile(cand):
+            os.environ["SSL_CERT_FILE"] = cand
+            return
 
 
 _ASK_CACHE: "OrderedDict[str, dict]" = OrderedDict()
@@ -724,10 +759,20 @@ class Handler(SimpleHTTPRequestHandler):
 
 def main() -> None:
     llm.load_env()
+    _ensure_ssl_certs()
+    _bootstrap_resource_data()
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"serving on http://127.0.0.1:{port}  (model={llm.model_name()}, mock={not llm.live_ready()})")
-    server.serve_forever()
+    # 双击打包后的 exe 时自动开浏览器；源码运行想自动打开可设 AI_TUTOR_OPEN_BROWSER=1
+    if getattr(sys, "frozen", False) or os.environ.get("AI_TUTOR_OPEN_BROWSER") == "1":
+        open_browser(f"http://127.0.0.1:{port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":

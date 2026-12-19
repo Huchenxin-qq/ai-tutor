@@ -9,7 +9,8 @@ from datetime import date
 
 from . import hotness, llm, memory, tutors
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from paths import resource_path
+
 ROLE_ORDER = {"subject": 1, "career": 2, "psychology": 3}
 ROLE_NAMES = {"subject": "学科教学", "career": "职业规划", "psychology": "心理支持"}
 
@@ -109,7 +110,7 @@ def role_prompt(
     role: str, question: str, summary: str, task: str, context: list[dict], extra_text: str = ""
 ) -> tuple[str, str]:
     """内置下级导师的 system / user 提示词（ask_role 与流式调用共用）。"""
-    with open(os.path.join(BASE, "skills", f"{role}.md"), encoding="utf-8") as fh:
+    with open(resource_path("skills") / f"{role}.md", encoding="utf-8") as fh:
         system = fh.read()
     system += (
         "\n\n回答要求：先衔接这个学生以前在本模块出现过的卡点（下面会给出），但不要假设没有记录的事。"

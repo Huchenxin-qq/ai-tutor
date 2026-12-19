@@ -11,8 +11,9 @@ import re
 
 from . import llm
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TAXONOMY = os.path.join(BASE, "data", "taxonomy.json")
+from paths import data_dir
+
+TAXONOMY = str(data_dir() / "taxonomy.json")
 
 _CACHE: dict | None = None
 

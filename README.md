@@ -61,6 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 |---|---|
 | `app/` | 能力层：llm / brief / router / plan / classify / salience / hotness / mastery / memory / profile / lock / tutors / skills_fetch / attachments |
 | `server.py` | 本地 HTTP 服务与 API（仅标准库） |
+| `paths.py` | 源码 / 打包两用路径：`resource_path`（只读资源）、`data_dir`（可写 data/）、`open_browser`（自动开浏览器） |
 | `memory/mem.c` | C99 双向链表 + 倒排索引（失败自动回退 Python） |
 | `web/` | 单页界面（原生 JS）；`web/plugins/voice-input.js` 是可选语音输入插件 |
 | `skills/` | 版本化提示词（planner / subject / career / psychology / brief / replan / replan_questions / profile_update / note_update / tutor_*） |
@@ -68,6 +69,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 | `docs/` | 作品介绍、PPT、作业要求核对、版权与第三方核对、交接文档、截图 |
 | `tests/` | `python -m unittest` 单元测试 |
 | `scripts/` | 文档/PPT 生成、截图、接口回归（check_api）、界面冒烟（ui_smoke）、并发压测脚本 |
+| `certs/` | TLS 根证书 bundle（Mozilla CA，仅打包后的 exe 做 HTTPS 校验时兜底用） |
 | `.thirdparty/` | 两个 MIT 提示词原件与许可文件，来源见 `THIRD_PARTY.md` |
 
 ## 文档入口
@@ -85,6 +87,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1   # 编译 C 记
 - 接口回归：`scripts/check_api.py`（mock，覆盖检索、sensitive 同意、SSE、补充合并调用、回答缓存）；
 - 界面冒烟：`scripts/ui_smoke.js`（Edge 无头跑 13 项主流程，含上传附件、Key 推荐浮窗与手机端导航）；
 - GitHub Actions：`.github/workflows/tests.yml` 每次 push 自动跑单元测试（mock，不调用模型、不花钱）。
+
+## 打包成 Windows exe（免 Python）
+
+- 产物：`dist/ai-tutor.exe`（单文件，约 13 MB）+ `dist/data/`；双击 exe 启动本地服务并自动打开 `http://127.0.0.1:8000`。
+- 首次运行会在 exe 同目录创建 `data/`，并把随包的种子/题库/分类表复制进去；之后的画像、计划、记忆、导师都写在这里（便携，不写注册表）。
+- 默认 **mock 模式**（不花钱、可断网演示）；要用真模型：把 `.env` 放到 exe 同目录（`LLM_BASE_URL / LLM_MODEL / LLM_API_KEY`），或在「04 对话」页填 Key。**Key 不会写进 exe**。
+- 重新打包：Windows 运行 `build.bat`（需 Python 3.12，自动装 PyInstaller）；macOS/Linux 运行 `./build.sh`（`--add-data` 用冒号）。产物在 `dist/`（已 gitignore）。
+- 打包进只读资源的：`web/`、`skills/`、`data/seed/`、`data/taxonomy.json`、`certs/ca-bundle.pem`、`memory/mem.exe`（仅 Windows）。`paths.py` 统一处理资源路径、可写 `data/` 与自动开浏览器。
+- 打包相关文件：`build.bat`、`build.sh`、`paths.py`、`requirements-optional.txt`（pypdf，可选）。
 
 ## 许可与第三方
 

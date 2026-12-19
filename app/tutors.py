@@ -14,19 +14,20 @@ from datetime import date
 
 from . import llm, lock
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(BASE, "data")
-TUTORS = os.path.join(DATA, "tutors.json")
+from paths import data_dir, resource_path
+
+DATA = str(data_dir())
+TUTORS = str(data_dir() / "tutors.json")
 
 SKILLS = [
     {"id": "study-coach", "name": "study-coach（诊断 → 计划 → 复盘）",
-     "path": os.path.join(BASE, "skills", "tutor_study_coach.md")},
+     "path": str(resource_path("skills") / "tutor_study_coach.md")},
     {"id": "bloom-tutor", "name": "bloom-tutor（苏格拉底式提问）",
-     "path": os.path.join(BASE, "skills", "tutor_bloom.md")},
+     "path": str(resource_path("skills") / "tutor_bloom.md")},
     {"id": "subject", "name": "subject（学科教学）",
-     "path": os.path.join(BASE, "skills", "subject.md")},
+     "path": str(resource_path("skills") / "subject.md")},
     {"id": "planner", "name": "planner（学习计划）",
-     "path": os.path.join(BASE, "skills", "planner.md")},
+     "path": str(resource_path("skills") / "planner.md")},
     {"id": "custom", "name": "自定义（自己粘贴 skill）", "path": ""},
 ]
 SKILL_MAP = {item["id"]: item for item in SKILLS}

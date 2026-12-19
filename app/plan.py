@@ -8,14 +8,15 @@ from datetime import datetime
 
 from . import llm, lock
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(BASE, "data")
-PLAN = os.path.join(DATA, "plan.json")
-HISTORY = os.path.join(DATA, "plan_history.jsonl")
+from paths import data_dir, resource_path
+
+DATA = str(data_dir())
+PLAN = str(data_dir() / "plan.json")
+HISTORY = str(data_dir() / "plan_history.jsonl")
 
 
 def make_plan(profile: dict, api_key: str | None = None) -> str:
-    with open(os.path.join(BASE, "skills", "planner.md"), encoding="utf-8") as fh:
+    with open(resource_path("skills") / "planner.md", encoding="utf-8") as fh:
         system = fh.read()
     user = "这是我的画像，请给出阶段路线：\n" + json.dumps(profile, ensure_ascii=False, indent=2)
     return llm.chat(system, user, temperature=0.5, api_key=api_key)
@@ -81,7 +82,7 @@ def load_meta() -> dict:
 
 def replan(profile: dict, checkins: list[dict], previous: str | None, api_key: str | None = None) -> str:
     """根据最近打卡调整计划，只输出变化。"""
-    with open(os.path.join(BASE, "skills", "replan.md"), encoding="utf-8") as fh:
+    with open(resource_path("skills") / "replan.md", encoding="utf-8") as fh:
         system = fh.read()
     user = (
         "画像：\n"
@@ -138,7 +139,7 @@ def replan_from_questions(
     profile: dict, questions: list[dict], previous: str | None, api_key: str | None = None
 ) -> str:
     """只根据最近提问重排，不需要打卡。"""
-    with open(os.path.join(BASE, "skills", "replan_questions.md"), encoding="utf-8") as fh:
+    with open(resource_path("skills") / "replan_questions.md", encoding="utf-8") as fh:
         system = fh.read()
     user = (
         "画像：\n"

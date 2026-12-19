@@ -12,7 +12,7 @@ import re
 
 from . import llm, router
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from paths import resource_path
 
 
 def _fallback(question: str, profile: dict, entries: list[dict]) -> dict:
@@ -66,7 +66,7 @@ def build(
     attachments: list[dict] | None = None,
     extra_text: str = "",
 ) -> dict:
-    with open(os.path.join(BASE, "skills", "brief.md"), encoding="utf-8") as fh:
+    with open(resource_path("skills") / "brief.md", encoding="utf-8") as fh:
         system = fh.read()
     tutor_options = tutor_options or []
     slim = [

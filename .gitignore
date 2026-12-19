@@ -20,3 +20,8 @@ data/*.tmp
 tools/
 data/tutors.json
 data/role_memory.json
+
+# PyInstaller build output
+build/
+dist/
+*.spec

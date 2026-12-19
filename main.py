@@ -9,10 +9,11 @@ import sys
 from app import brief as brief_mod
 from app import llm, memory, plan, profile, router
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(BASE, "data")
-SEED = os.path.join(DATA, "seed")
-PROFILE = os.path.join(DATA, "profile.json")
+from paths import data_dir, resource_path
+
+DATA = str(data_dir())
+SEED = str(data_dir() / "seed")
+PROFILE = str(data_dir() / "profile.json")
 
 ROLE_ORDER = {"subject": 1, "career": 2, "psychology": 3}
 
@@ -61,7 +62,7 @@ def save_profile(profile: dict) -> None:
 
 
 def make_plan(profile: dict) -> str:
-    system = open(os.path.join(BASE, "skills", "planner.md"), encoding="utf-8").read()
+    system = open(resource_path("skills") / "planner.md", encoding="utf-8").read()
     user = "这是我的画像，请给出阶段路线：\n" + json.dumps(profile, ensure_ascii=False, indent=2)
     return llm.chat(system, user)
 
@@ -82,7 +83,7 @@ def context_for(question: str, consent_sensitive: bool = False) -> list[dict]:
 
 
 def ask_role(role: str, question: str, context: list[dict]) -> str:
-    skill = open(os.path.join(BASE, "skills", f"{role}.md"), encoding="utf-8").read()
+    skill = open(resource_path("skills") / f"{role}.md", encoding="utf-8").read()
     ctx = json.dumps(context, ensure_ascii=False, indent=2)
     return llm.chat(skill, f"用户问题：{question}\n\n可用的经历切片：\n{ctx}")
 

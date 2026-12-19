@@ -9,7 +9,8 @@ import threading
 import urllib.error
 import urllib.request
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from paths import data_dir
+
 DEFAULT_MODEL = "deepseek-chat"
 USAGE = {
     "calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
@@ -27,8 +28,8 @@ def usage_delta(before: dict) -> dict:
 
 
 def load_env(path: str | None = None) -> None:
-    """读取项目根目录 .env（不覆盖已有环境变量）。"""
-    path = path or os.path.join(BASE, ".env")
+    """读取项目根目录（打包后是 exe 同目录）的 .env（不覆盖已有环境变量）。"""
+    path = path or str(data_dir().parent / ".env")
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8") as fh:
